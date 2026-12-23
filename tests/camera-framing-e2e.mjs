@@ -160,12 +160,15 @@ await cpu.reload();
     let stream,video;try{stream=canvas.captureStream(15);video=document.createElement('video');video.muted=true;video.playsInline=true;document.body.append(video);}catch(e){return {...step('captureStream'),probeError:e?.constructor?.name,message:String(e?.message??e)};}
     const getMedia=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=async()=>stream;
     const timer=setInterval(paint,60);let camera,timeout;
+    const markers={playCalled:false,playRejected:null,mediaCalled:false};
+    const originalPlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(...args){markers.playCalled=true;return originalPlay.apply(this,args).catch(e=>{markers.playRejected=e?.constructor?.name+':'+e?.message;throw e;});};
+    navigator.mediaDevices.getUserMedia=async()=>{markers.mediaCalled=true;return stream;};
     try{return await new Promise((resolve,reject)=>{
      timeout=setTimeout(()=>reject(new Error('CPU model initialization timeout')),90000);
      camera=new mod.PoseCamera(tracking=>resolve({width:tracking.width,height:tracking.height,inferenceMs:tracking.inferenceMs,poses:tracking.points.length}));
      camera.start(video).catch(reject);
-    });}finally{clearTimeout(timeout);clearInterval(timer);camera?.stop();stream.getTracks().forEach(t=>t.stop());navigator.mediaDevices.getUserMedia=getMedia;video.remove();}
-   }catch(error){return {probeError: error?.constructor?.name, message: String(error?.message ?? error), type: error?.type ?? null, stack: String(error?.stack ?? '').slice(0,300)};}
+    });}finally{clearTimeout(timeout);clearInterval(timer);camera?.stop();stream.getTracks().forEach(t=>t.stop());navigator.mediaDevices.getUserMedia=getMedia;HTMLMediaElement.prototype.play=originalPlay;video.remove();}
+   }catch(error){return {...markers,probeError: error?.constructor?.name, message: String(error?.message ?? error), type: error?.type ?? null, stack: String(error?.stack ?? '').slice(0,300)};}
   });if(cpuResult?.probeError){cpuError=new Error(JSON.stringify(cpuResult));cpuResult=null;}}
  if(!cpuResult)throw cpuError;
  assert.equal(cpuResult.width,640);assert.equal(cpuResult.height,480);assert.ok(Number.isFinite(cpuResult.inferenceMs));
