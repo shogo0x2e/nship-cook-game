@@ -152,18 +152,19 @@ await cpu.evaluate(async()=>{const registrations=await navigator.serviceWorker.g
 await cpu.reload();
  let cpuResult=null,cpuError;
  for(let attempt=0;attempt<3 && !cpuResult;attempt++){cpuResult=await cpu.evaluate(async()=>{
+   const step=(name)=>({probeStep:name});
    try{
-     const {PoseCamera}=await import('/camera-runtime.js');
-     const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;
-     const ctx=canvas.getContext('2d');const paint=()=>{ctx.fillStyle='#888';ctx.fillRect(0,0,640,480);};paint();
-     const stream=canvas.captureStream(15),video=document.createElement('video');video.muted=true;video.playsInline=true;document.body.append(video);
-     const getMedia=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=async()=>stream;
-     const timer=setInterval(paint,60);let camera,timeout;
-     try{return await new Promise((resolve,reject)=>{
-      timeout=setTimeout(()=>reject(new Error('CPU model initialization timeout')),90000);
-      camera=new PoseCamera(tracking=>resolve({width:tracking.width,height:tracking.height,inferenceMs:tracking.inferenceMs,poses:tracking.points.length}));
-      camera.start(video).catch(reject);
-     });}finally{clearTimeout(timeout);clearInterval(timer);camera?.stop();stream.getTracks().forEach(t=>t.stop());navigator.mediaDevices.getUserMedia=getMedia;video.remove();}
+    let mod;try{mod=await import('/camera-runtime.js');}catch(e){return {...step('import'),probeError:e?.constructor?.name,message:String(e?.message??e)};}
+    const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;
+    const ctx=canvas.getContext('2d');const paint=()=>{ctx.fillStyle='#888';ctx.fillRect(0,0,640,480);};paint();
+    let stream,video;try{stream=canvas.captureStream(15);video=document.createElement('video');video.muted=true;video.playsInline=true;document.body.append(video);}catch(e){return {...step('captureStream'),probeError:e?.constructor?.name,message:String(e?.message??e)};}
+    const getMedia=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=async()=>stream;
+    const timer=setInterval(paint,60);let camera,timeout;
+    try{return await new Promise((resolve,reject)=>{
+     timeout=setTimeout(()=>reject(new Error('CPU model initialization timeout')),90000);
+     camera=new mod.PoseCamera(tracking=>resolve({width:tracking.width,height:tracking.height,inferenceMs:tracking.inferenceMs,poses:tracking.points.length}));
+     camera.start(video).catch(reject);
+    });}finally{clearTimeout(timeout);clearInterval(timer);camera?.stop();stream.getTracks().forEach(t=>t.stop());navigator.mediaDevices.getUserMedia=getMedia;video.remove();}
    }catch(error){return {probeError: error?.constructor?.name, message: String(error?.message ?? error), type: error?.type ?? null, stack: String(error?.stack ?? '').slice(0,300)};}
   });if(cpuResult?.probeError){cpuError=new Error(JSON.stringify(cpuResult));cpuResult=null;}}
  if(!cpuResult)throw cpuError;
