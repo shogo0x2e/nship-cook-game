@@ -1,0 +1,62 @@
+name: Sync standing Release PR
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: cookgame-release-pr
+  cancel-in-progress: true
+
+jobs:
+  sync-release-pr:
+    if: >-
+      github.repository == 'shogo0x2e/nship-cook-game' &&
+      (github.actor_id == '100509624' || github.actor_id == '211771742')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Open or update the standing main -> production PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          comparison="$(gh api "repos/$GITHUB_REPOSITORY/compare/production...main")"
+          ahead_by="$(printf '%s' "$comparison" | jq -r '.ahead_by')"
+          if [ "$ahead_by" -eq 0 ]; then
+            echo "main is not ahead of production; no Release PR needed."
+            exit 0
+          fi
+          printf '%s' "$comparison" | jq -r '.commits[] | "- \(.sha[0:7]) \(.commit.message | split("\n")[0])"' | head -n 20 > commits.txt
+          {
+            echo "## Release: main → production"
+            echo
+            echo "- Staging verification: https://coto-stg.shogo0x2e.com/ (noindex, analytics off)"
+            echo "- Production: https://coto.shogo0x2e.com/"
+            echo
+            echo "⚠️ **必ず「Create a merge commit」でマージしてください（Squash merge 禁止：履歴が分岐して次回差分が再出現します）。**"
+            echo
+            echo "Please merge with **Create a merge commit** only — squash merges are forbidden, as they diverge history and make the next diff reappear."
+            echo
+            echo "Included commits ($ahead_by):"
+            echo
+            cat commits.txt
+            if [ "$ahead_by" -gt 20 ]; then
+              echo
+              echo "_Showing the first 20 of $ahead_by commits._"
+            fi
+          } > release-pr-body.md
+          existing="$(gh pr list --base production --head main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            echo "Updating existing Release PR #$existing"
+            gh pr edit "$existing" --title "Release: main → production" --body-file release-pr-body.md
+          else
+            echo "Creating standing Release PR"
+            gh pr create --base production --head main \
+              --title "Release: main → production" --body-file release-pr-body.md
+          fi
