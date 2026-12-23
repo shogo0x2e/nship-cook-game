@@ -156,7 +156,7 @@ try{
   const getMedia=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=async()=>stream;
   const timer=setInterval(paint,60);let camera,timeout;
   try{return await new Promise((resolve,reject)=>{
-   timeout=setTimeout(()=>reject(new Error('CPU model initialization timeout')),30000);
+   timeout=setTimeout(()=>reject(new Error('CPU model initialization timeout')),90000);
    camera=new PoseCamera(tracking=>resolve({width:tracking.width,height:tracking.height,inferenceMs:tracking.inferenceMs,poses:tracking.points.length}));
    camera.start(video).catch(reject);
   });}finally{clearTimeout(timeout);clearInterval(timer);camera?.stop();stream.getTracks().forEach(t=>t.stop());navigator.mediaDevices.getUserMedia=getMedia;video.remove();}
