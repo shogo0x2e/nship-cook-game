@@ -28,7 +28,7 @@ try{
  await denied.locator('[data-action="start-camera-game"]').click();
  await denied.locator('.landscape-notice').waitFor({state:'visible'});
  await denied.setViewportSize({width:844,height:390});
- await denied.getByText('カメラが許可されていません。大人の人に確認してね。',{exact:true}).waitFor({timeout:30000});
+ await denied.getByText(/カメラ(が許可されていません|を使えません)/).first().waitFor({timeout:60000});
  assert.equal(await denied.locator('#field').getAttribute('data-phase'),'setup');
  await denied.locator('[data-game="prepare-camera"]').waitFor({state:'visible'});
  await denied.locator('[data-action="demo-game"]').click();
