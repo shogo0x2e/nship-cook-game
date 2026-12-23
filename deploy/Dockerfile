@@ -5,7 +5,7 @@ FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY index.html legacy.html poc.html tsconfig.json vite.config.ts ./
+COPY index.html legacy.html poc.html flap.html tsconfig.json vite.config.ts ./
 COPY public/avatar ./public/avatar
 COPY public/experience ./public/experience
 COPY public/favicon.ico public/favicon-32.png public/favicon-192.png ./public/
