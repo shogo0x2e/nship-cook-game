@@ -81,10 +81,7 @@ try{
  await click(child,'switch-role');await click(child,'role-adult');await visible(child,'ふたりで、できました');await child.reload();await visible(child,'ふたりで、できました');
  await click(child,'switch-role');await click(child,'role-child');await click(child,'logout');await child.locator('#auth-form').waitFor();await login(child);await visible(child,'いっしょに、できたね');
  check('free parent/child role switching, remembered role, logout and re-login');
- await click(child,'start-camera');
-for(let attempt=0;attempt<10;attempt++){await child.locator('[data-game="prepare-camera"]').click().catch(()=>{});try{await child.getByText(/カメラ(が許可されていません|を使えません)/).first().waitFor({timeout:6000});break;}catch{}}
-assert.equal(await child.getByText(/カメラ(が許可されていません|を使えません)/).first().isVisible(),true);
-assert.equal(await child.locator('[data-game="start"]').isDisabled(),true);
+ await click(child,'start-camera');await child.locator('[data-game="prepare-camera"]').click();await child.getByText('カメラが許可されていません').first().waitFor({timeout:60000});assert.equal(await child.locator('[data-game="start"]').isDisabled(),true);
  await click(child,'cancel-game');await click(child,'start-demo');await child.locator('[data-game="start"]').click();
  await childContext.setOffline(true);await visible(child,'再接続しています');await child.locator('[data-game="finish"]').click();await visible(child,'送れませんでした');
  await childContext.setOffline(false);await visible(child,'つながっています');await child.locator('[data-game="retry-result"]').click();await visible(child,'いっしょに、できたね');

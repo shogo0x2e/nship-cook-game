@@ -28,7 +28,7 @@ try{
  await denied.locator('[data-action="start-camera-game"]').click();
  await denied.locator('.landscape-notice').waitFor({state:'visible'});
  await denied.setViewportSize({width:844,height:390});
- await denied.getByText(/カメラ(が許可されていません|を使えません)/).first().waitFor({timeout:60000});
+ await denied.getByText('カメラが許可されていません。大人の人に確認してね。',{exact:true}).waitFor({timeout:30000});
  assert.equal(await denied.locator('#field').getAttribute('data-phase'),'setup');
  await denied.locator('[data-game="prepare-camera"]').waitFor({state:'visible'});
  await denied.locator('[data-action="demo-game"]').click();
@@ -147,32 +147,22 @@ try{
  assert.equal(await slow.locator('#tracking-note').innerText(),'');
  await slow.locator('[data-game="finish"]').click();await slow.close();
  check('3 fps with inference latency and intermittent misses: controls stop on missing input, feedback stays stable, sustained loss and recovery still work');
- const cpuContext=await browser.newContext();const cpu=await cpuContext.newPage();await cpu.goto(`${base}/?demo=1`);
-await cpu.evaluate(async()=>{const registrations=await navigator.serviceWorker.getRegistrations();await Promise.all(registrations.map(r=>r.unregister()));});
-await cpu.reload();
- let cpuResult=null,cpuError;
- for(let attempt=0;attempt<3 && !cpuResult;attempt++){cpuResult=await cpu.evaluate(async()=>{
-   const step=(name)=>({probeStep:name});
-   const markers={playCalled:false,playRejected:null,mediaCalled:false};
-   try{
-    let mod;try{mod=await import('/camera-runtime.js');}catch(e){return {...step('import'),probeError:e?.constructor?.name,message:String(e?.message??e)};}
-    const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;
-    const ctx=canvas.getContext('2d');const paint=()=>{ctx.fillStyle='#888';ctx.fillRect(0,0,640,480);};paint();
-    let stream,video;try{stream=canvas.captureStream(15);video=document.createElement('video');video.muted=true;video.playsInline=true;document.body.append(video);}catch(e){return {...step('captureStream'),probeError:e?.constructor?.name,message:String(e?.message??e)};}
-    const getMedia=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=async()=>stream;
-    const timer=setInterval(paint,60);let camera,timeout;
-    const originalPlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(...args){markers.playCalled=true;return originalPlay.apply(this,args).catch(e=>{markers.playRejected=e?.constructor?.name+':'+e?.message;throw e;});};
-    navigator.mediaDevices.getUserMedia=async()=>{markers.mediaCalled=true;return stream;};
-    try{return await new Promise((resolve,reject)=>{
-     timeout=setTimeout(()=>reject(new Error('CPU model initialization timeout')),90000);
-     camera=new mod.PoseCamera(tracking=>resolve({width:tracking.width,height:tracking.height,inferenceMs:tracking.inferenceMs,poses:tracking.points.length}));
-     camera.start(video).catch(reject);
-    });}finally{clearTimeout(timeout);clearInterval(timer);camera?.stop();stream.getTracks().forEach(t=>t.stop());navigator.mediaDevices.getUserMedia=getMedia;HTMLMediaElement.prototype.play=originalPlay;video.remove();}
-   }catch(error){return {...markers,probeError: error?.constructor?.name, message: String(error?.message ?? error), type: error?.type ?? null, stack: String(error?.stack ?? '').slice(0,300)};}
-  });if(cpuResult?.probeError){cpuError=new Error(JSON.stringify(cpuResult));cpuResult=null;}}
- if(!cpuResult)throw cpuError;
+ const cpu=await browser.newPage();await cpu.goto(`${base}/?demo=1`);
+ const cpuResult=await cpu.evaluate(async()=>{
+  const {PoseCamera}=await import('/camera-runtime.js');
+  const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;
+  const ctx=canvas.getContext('2d');const paint=()=>{ctx.fillStyle='#888';ctx.fillRect(0,0,640,480);};paint();
+  const stream=canvas.captureStream(15),video=document.createElement('video');video.muted=true;video.playsInline=true;document.body.append(video);
+  const getMedia=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=async()=>stream;
+  const timer=setInterval(paint,60);let camera,timeout;
+  try{return await new Promise((resolve,reject)=>{
+   timeout=setTimeout(()=>reject(new Error('CPU model initialization timeout')),30000);
+   camera=new PoseCamera(tracking=>resolve({width:tracking.width,height:tracking.height,inferenceMs:tracking.inferenceMs,poses:tracking.points.length}));
+   camera.start(video).catch(reject);
+  });}finally{clearTimeout(timeout);clearInterval(timer);camera?.stop();stream.getTracks().forEach(t=>t.stop());navigator.mediaDevices.getUserMedia=getMedia;video.remove();}
+ });
  assert.equal(cpuResult.width,640);assert.equal(cpuResult.height,480);assert.ok(Number.isFinite(cpuResult.inferenceMs));
- assert.equal(cpuResult.poses,0);await cpu.close();await cpuContext.close();
+ assert.equal(cpuResult.poses,0);await cpu.close();
  check('the actual CPU Lite model initializes and processes a synthetic camera stream without using a real camera');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  await writeFile('test-results/camera-framing/report.json',JSON.stringify({checks,realCamera:false,syntheticPose:true,runtimeErrors:errors,externalRequests:external},null,2));
