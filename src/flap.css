@@ -1,0 +1,41 @@
+body{margin:0;background:#fff7ec;color:#1d2b2a;font:16px/1.55 "Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif}
+*{box-sizing:border-box;min-width:0}
+.flap-header{background:#00665C;color:#fff;padding:14px 16px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.flap-header h1{margin:0;font-size:clamp(24px,4vw,32px);line-height:1.1}
+.flap-header p{margin:0;font-size:14px;opacity:.85}
+.flap-main{max-width:1240px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}
+@media(max-width:900px){.flap-main{grid-template-columns:minmax(0,1fr)}}
+.flap-stage{position:relative;border-radius:18px;overflow:hidden;background:#8fd3f4;box-shadow:0 0 0 6px #fff,0 0 0 8px #efe1cc}
+#flap-canvas{display:block;width:100%;aspect-ratio:16/9;touch-action:none}
+.flap-preview{position:absolute;right:12px;bottom:12px;width:22%;max-width:200px;aspect-ratio:4/3;object-fit:cover;transform:scaleX(-1);border-radius:10px;border:3px solid #fff;background:#0c1a19}
+.flap-note{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:#fff;border-radius:999px;padding:8px 18px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.15);max-width:90%;text-align:center}
+.flap-note:empty{display:none}
+.flap-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,40,38,.45)}
+.flap-overlay[hidden]{display:none}
+.flap-card{background:#fff;border-radius:16px;padding:20px 22px;max-width:560px;width:100%;max-height:100%;overflow:auto}
+.flap-card h2{margin:0 0 6px;font-size:clamp(20px,3vw,28px);line-height:1.15}
+.flap-card p{margin:6px 0;color:#4d5d5b;font-size:15px}
+.flap-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.flap-button{font:inherit;font-weight:800;min-height:44px;padding:8px 18px;border-radius:999px;border:0;cursor:pointer;background:#F26B3A;color:#fff}
+.flap-button.ghost{background:transparent;color:#1d2b2a;box-shadow:inset 0 0 0 2px #efe1cc}
+.flap-button:focus-visible{outline:3px solid #2b8cff;outline-offset:2px}
+.flap-small{font-size:13px;color:#5b6b69}
+.flap-side{display:flex;flex-direction:column;gap:12px}
+.flap-box{background:#fff;border-radius:14px;padding:14px;box-shadow:0 0 0 2px #efe1cc}
+.flap-box h3{margin:0 0 8px;font-size:16px}
+.flap-meter{position:relative;height:140px;width:44px;border-radius:10px;background:#efe1cc;overflow:hidden}
+.flap-meter i{position:absolute;left:0;right:0;bottom:0;height:0;background:#F26B3A;transition:height .06s}
+.flap-line{position:absolute;left:0;right:0;height:2px;background:#00665C}
+.flap-line.up{bottom:calc((.35 + 1.2) / 2 * 100%)}
+.flap-line.down{bottom:calc((-.2 + 1.2) / 2 * 100%)}
+.flap-role{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px}
+.flap-role span{width:14px;height:14px;border-radius:50%;flex:none;background:var(--role)}
+.role-staple{--role:#E8A317}.role-protein{--role:#E5484D}.role-vegetable{--role:#2E9E5B}
+.flap-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.flap-stats div{background:#fff7ec;border-radius:12px;padding:8px 10px}
+.flap-stats b{display:block;font-size:26px;line-height:1.1}
+.flap-stats small{color:#5b6b69;font-size:13px}
+.flap-basket{display:flex;flex-direction:column;gap:6px}
+.flap-basket div{border-left:6px solid var(--role);padding:2px 10px;font-size:20px;line-height:1.5}
+.flap-basket small{font-size:13px;color:#5b6b69}
+@media(prefers-reduced-motion:reduce){.flap-meter i{transition:none}}
