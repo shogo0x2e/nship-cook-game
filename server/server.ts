@@ -15,7 +15,7 @@ import { questionnaireVersion, recipeVersion, conceptVersion } from '../src/expe
 import type { Role } from '../src/shared.ts';
 const MAX_BODY=16*1024;
 const MIME:Record<string,string>={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.wasm':'application/wasm','.task':'application/octet-stream','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2'};
-export type ServerOptions={host?:string;port?:number;dist?:string;tlsCert?:string;tlsKey?:string;dataPath?:string;allowedOrigins?:string[];surveyExportToken?:string;legacyRecoveryIds?:string[]};
+export type ServerOptions={host?:string;port?:number;dist?:string;tlsCert?:string;tlsKey?:string;dataPath?:string;allowedOrigins?:string[];surveyExportToken?:string;legacyRecoveryIds?:string[];appEnv?:string;robotsNoindex?:boolean;disableAnalytics?:boolean};
 function json(res:ServerResponse,status:number,data:unknown){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
 async function body(req:IncomingMessage,maxBytes=MAX_BODY):Promise<unknown>{
   if(req.headers['content-type']?.split(';')[0].trim()!=='application/json')throw new SessionError(415,'Use application/json');
@@ -39,6 +39,9 @@ export async function createSessionServer(options:ServerOptions={}){
   const experiences=new ExperienceStore(accounts.db,options.legacyRecoveryIds);
   if(Boolean(options.tlsCert)!==Boolean(options.tlsKey))throw new Error('Set both TLS_CERT and TLS_KEY');
   const secure=Boolean(options.tlsCert);const scheme=secure?'https':'http';
+  const appEnv=options.appEnv??process.env.APP_ENV??'production';
+  const robotsNoindex=options.robotsNoindex??process.env.ROBOTS_NOINDEX==='1';
+  const disableAnalytics=options.disableAnalytics??process.env.DISABLE_ANALYTICS==='1';
   const permittedHosts=new Set(['localhost','127.0.0.1','[::1]']);
   if(!['0.0.0.0','::'].includes(host))permittedHosts.add(host.includes(':')?`[${host}]`:host);
   if(['0.0.0.0','::'].includes(host))for(const list of Object.values(networkInterfaces()))for(const address of list??[])permittedHosts.add(address.address.includes(':')?`[${address.address}]`:address.address);
@@ -47,6 +50,7 @@ export async function createSessionServer(options:ServerOptions={}){
   const handler=async(req:IncomingMessage,res:ServerResponse)=>{
     res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
     res.setHeader('Permissions-Policy','camera=(self), microphone=(), geolocation=()');
+    if(robotsNoindex)res.setHeader('X-Robots-Tag','noindex, nofollow');
     res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.googletagmanager.com; style-src 'self'; img-src 'self' data: https://www.google-analytics.com https://region1.google-analytics.com; media-src 'self' blob:; connect-src 'self' https://sentry.x2e.me https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     try{
       const authority=req.headers.host;if(!authority)throw new SessionError(400,'Host required');
@@ -54,6 +58,12 @@ export async function createSessionServer(options:ServerOptions={}){
       const actualPort=String((server.address() as {port?:number}|null)?.port??port);
       if(!permittedHosts.has(requested.hostname)||requested.port!==actualPort&&!(requested.port===''&&actualPort===(secure?'443':'80')))throw new SessionError(403,'Host not allowed');
       const path=requested.pathname;
+      if(path==='/robots.txt'){
+        if(!['GET','HEAD'].includes(req.method??''))throw new SessionError(405,'Method not allowed');
+        const bodyText='User-agent: *\nDisallow: /\n';
+        res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8','Content-Length':Buffer.byteLength(bodyText),'Cache-Control':'no-store'});
+        if(req.method!=='HEAD')res.end(bodyText);else res.end();return;
+      }
       if(path.startsWith('/api/')){
         res.setHeader('Cache-Control','no-store');
         if(['GET','HEAD','DELETE'].includes(req.method??'') && (req.headers['transfer-encoding'] || (req.headers['content-length'] && req.headers['content-length']!=='0'))) throw new SessionError(400,'This method accepts no body');
@@ -67,6 +77,8 @@ export async function createSessionServer(options:ServerOptions={}){
         const secureCookie=secure||[...extraOrigins].some(value=>value.startsWith('https://'));
         const setCookie=(value:string,age:number)=>res.setHeader('Set-Cookie',`${cookieName}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secureCookie?'; Secure':''}`);
         if(path==='/api/version'&&req.method==='GET'){json(res,200,{revision:process.env.APP_REVISION??'development',authentication:'family-account-v1'});return;}
+        // Separate from /api/version, whose exact two-key shape is asserted by deploy/prepare-release.py.
+        if(path==='/api/runtime-config'&&req.method==='GET'){json(res,200,{appEnv,robotsNoindex,disableAnalytics,analyticsEnabled:!disableAnalytics&&appEnv!=='staging'});return;}
         if(path==='/api/experience-version'&&req.method==='GET'){
           json(res,200,{flow:'anonymous-poc-v1',questionnaireVersion,recipeVersion,conceptVersion,persistence:'sqlite'});return;
         }
@@ -145,7 +157,7 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
     if(!Array.isArray(config.experienceIds)||config.experienceIds.some(id=>typeof id!=='string'))throw new Error('Invalid legacy recovery allowlist');
     return config.experienceIds as string[];
   }).catch(error=>{if(error.code==='ENOENT')return [];throw error;});
-  const service=await createSessionServer({host,port,surveyExportToken,legacyRecoveryIds,tlsCert:process.env.TLS_CERT,tlsKey:process.env.TLS_KEY,allowedOrigins,dataPath:resolve(process.env.DATA_DIR??'data','cookgame.sqlite')});
+  const service=await createSessionServer({host,port,surveyExportToken,legacyRecoveryIds,tlsCert:process.env.TLS_CERT,tlsKey:process.env.TLS_KEY,allowedOrigins,dataPath:resolve(process.env.DATA_DIR??'data','cookgame.sqlite'),appEnv:process.env.APP_ENV,robotsNoindex:process.env.ROBOTS_NOINDEX==='1',disableAnalytics:process.env.DISABLE_ANALYTICS==='1'});
   await service.listen();console.log(`Local cooking session server: ${process.env.TLS_CERT?'https':'http'}://${host}:${port}`);
   // No request, address, body, pairing-code, or token logs.
 }
