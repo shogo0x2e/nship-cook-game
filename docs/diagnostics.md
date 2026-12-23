@@ -1,7 +1,7 @@
 # Cookgame diagnostics
 
 The public experience initializes `@sentry/browser` only on the exact origin
-`https://cookgame.shogo0x2e.com`. The local review and legacy entries never upload.
+`https://coto.shogo0x2e.com`. The local review and legacy entries never upload.
 The committed DSN in `src/diagnostics-config.json` is the public ingestion key;
 no admin password or API token belongs in this repository.
 

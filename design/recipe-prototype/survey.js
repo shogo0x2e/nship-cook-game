@@ -40,7 +40,7 @@ export const playFrequencyOptions = [
   ['never','遊ばないと思う','あそばないと おもう'],
 ];
 export const surveyQuestionCount = role => questions[role].length + (role === 'parent' ? 2 : 1);
-export const freshSurvey = () => ({ answers: {}, comment: '', gameplayStatus: '', gameplayComment: '', employmentStatus: '', playFrequency: '', submittedAt: null });
+export const freshSurvey = () => ({ answers: {}, comment: '', gameplayStatus: '', gameplayComment: '', employmentStatus: '', playFrequency: '', burdenChange: '', gratitudeReaction: '', weeklyUse: '', submittedAt: null });
 export function restoreSurvey(role, saved) {
   const result = freshSurvey();
   if (!saved || typeof saved !== 'object') return result;
@@ -49,6 +49,7 @@ export function restoreSurvey(role, saved) {
   result.submittedAt = typeof saved.submittedAt === 'string' ? saved.submittedAt : null;
   if (role === 'parent' && gameplayOptions.some(([value]) => value === saved.gameplayStatus)) result.gameplayStatus = saved.gameplayStatus;
   if (role === 'parent' && employmentOptions.some(([value]) => value === saved.employmentStatus)) result.employmentStatus = saved.employmentStatus;
+  for (const key of ['burdenChange', 'gratitudeReaction', 'weeklyUse']) if (typeof saved[key] === 'string') result[key] = saved[key].slice(0, 3000);
   if (role === 'child' && playFrequencyOptions.some(([value]) => value === saved.playFrequency)) result.playFrequency = saved.playFrequency;
   for (const question of questions[role]) {
     const value = saved.answers?.[question.id];
@@ -86,7 +87,11 @@ export function surveyForm(role, response, young = false) {
     <div class="survey-container">${surveyTable(role, response, false, young)}</div>
     ${role==='child'?`<section class="question-card play-frequency-question" data-question-row="playFrequency" aria-labelledby="play-frequency-title"><h2 id="play-frequency-title"><span class="question-number">3</span>${young?playFrequencyQuestion.youngText:playFrequencyQuestion.text}</h2><div class="feature-options play-frequency-options">${playFrequencyOptions.map(([value,label,youngLabel])=>`<label class="choice-card"><input type="radio" name="playFrequency" value="${value}" ${response.playFrequency===value?'checked':''}><span>${young?youngLabel:label}</span></label>`).join('')}</div></section>`:''}
     <label class="survey-comment">${young ? 'おもったことが あれば おしえてね（かかなくても いいよ）' : 'そう答えた理由や、気になった点を教えてください（任意）'}<textarea name="comment" rows="4" maxlength="3000">${esc(response.comment)}</textarea></label>
-    ${role === 'parent' ? `<section class="question-card gameplay-question" data-question-row="gameplayStatus" aria-labelledby="gameplay-question-title"><h2 id="gameplay-question-title"><span class="question-number">5</span>${gameplayQuestion.text}</h2><div class="gameplay-options">${gameplayOptions.map(([value,label]) => `<label class="gameplay-option"><input type="radio" name="gameplayStatus" value="${value}" ${response.gameplayStatus === value ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div></section><label class="survey-comment">ゲームの動作や、困ったことがあれば教えてください（任意）<textarea name="gameplayComment" rows="3" maxlength="3000">${esc(response.gameplayComment)}</textarea></label>` : ''}
+    ${role==='parent'?`<section class="question-card gameplay-question" data-question-row="gameplayStatus" aria-labelledby="gameplay-question-title"><h2 id="gameplay-question-title"><span class="question-number">5</span>${gameplayQuestion.text}</h2><div class="gameplay-options">${gameplayOptions.map(([value,label])=>`<label class="gameplay-option"><input type="radio" name="gameplayStatus" value="${value}" ${response.gameplayStatus===value?'checked':''}><span>${label}</span></label>`).join('')}</div></section><label class="survey-comment">ゲームの動作や、困ったことがあれば教えてください（任意）<textarea name="gameplayComment" rows="3" maxlength="3000">${esc(response.gameplayComment)}</textarea></label>
+    <section class="question-card end-survey" aria-labelledby="end-survey-title"><h2 id="end-survey-title">1週間のPoCをふり返って（任意）</h2>
+    <label>週に何回使えそうですか？<select name="weeklyUse"><option value="">えらんでください</option><option value="daily" ${response.weeklyUse==='daily'?'selected':''}>毎日</option><option value="four_to_six_days" ${response.weeklyUse==='four_to_six_days'?'selected':''}>週4〜6回</option><option value="two_to_three_days" ${response.weeklyUse==='two_to_three_days'?'selected':''}>週2〜3回</option><option value="one_day" ${response.weeklyUse==='one_day'?'selected':''}>週1回</option><option value="less_often" ${response.weeklyUse==='less_often'?'selected':''}>それより少ない</option></select></label>
+    <label>親の負担はどう変わりそうですか？<select name="burdenChange"><option value="">えらんでください</option><option value="easier" ${response.burdenChange==='easier'?'selected':''}>楽になりそう</option><option value="same" ${response.burdenChange==='same'?'selected':''}>あまり変わらない</option><option value="harder" ${response.burdenChange==='harder'?'selected':''}>手間だと感じた</option></select></label>
+    <label>親からの「ありがとう」に対する子どもの反応は？<textarea name="gratitudeReaction" rows="2" maxlength="3000" placeholder="例：笑ってくれた／「うれしい」と言った">${esc(response.gratitudeReaction)}</textarea></label></section>`:''}
     <p id="survey-error" class="survey-error" role="alert"></p><p id="survey-progress" class="selection-count" aria-live="polite">${young ? 'こたえた かず' : '回答済み'} ${surveyQuestionCount(role) - missingQuestions(role, response).length} / ${surveyQuestionCount(role)}</p>
     <button type="submit" class="primary">${role === 'child' ? young ? 'こたえて おやに わたす' : '回答を保存して親に渡す' : '今後の機能案と料金について回答する'}<span aria-hidden="true">→</span></button>
     </form>`;

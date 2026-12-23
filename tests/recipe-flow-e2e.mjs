@@ -25,7 +25,7 @@ try{
   await page.addInitScript(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Synthetic denial','NotAllowedError');};});
   await page.goto(`${base}/?demo=1`);
   await page.locator('main[data-screen="intro"]').waitFor();await layout(page);
-  const title='食材選びから始める、共働き家庭の親子のごはんづくり';
+  const title='Coto | 食材選びから始める、共働き家庭の親子のごはんづくり';
   assert.equal(await page.title(),title);assert.equal(await page.locator('meta[property="og:title"]').getAttribute('content'),title);
   const introText=await page.locator('body').innerText();
   assert.equal((introText.match(/保護者の方へ/g)||[]).length,1);
@@ -35,7 +35,7 @@ try{
   assert.equal(await page.locator('.completion-contact').count(),1);assert.equal(await page.locator('.receipt').count(),0);
   assert.match(await page.locator('.completion-contact').innerText(),/代表：北田 章伍（修士1年）/);
   assert.ok(!(await page.locator('a[href^="mailto:"]').getAttribute('href')).includes('%E5%8F%97%E4%BB%98ID'));
-  assert.equal(await page.locator('h1.intro-title').innerText().then(text=>text.replaceAll('\n','')),title);
+  assert.equal(await page.locator('h1.intro-title').innerText().then(text=>text.replaceAll('\n','')),'食材選びから始める、共働き家庭の親子のごはんづくり');
   assert.equal(await page.locator('.experience-steps>li').count(),3);
   await page.screenshot({path:`${folder}/${name}-intro.png`,fullPage:true});
   await page.locator('[name="age"]').fill(name==='phone'?'5':'16');
@@ -78,7 +78,7 @@ try{
   await page.locator('[data-action="go"][data-stage="recipes"]').click();
   await page.locator('main[data-screen="recipes"]').waitFor();await layout(page);
   const groupTitles=await page.locator('.inventory-group h2').allTextContents();
-  assert.match(await page.locator('main h1').innerText(),/お子さんの好み/);
+  assert.match(await page.locator('main h1').innerText(),/今週の候補ストック/);
   assert.deepEqual(groupTitles,['家にあるもので作れる料理','買い足して作る料理']);
   const missingCounts=await page.locator('#inventory-heading-shopping + p').count();assert.equal(missingCounts,1);
   const counts=await page.locator('[aria-labelledby="inventory-heading-shopping"] .inventory-badge').allTextContents();

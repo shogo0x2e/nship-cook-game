@@ -4,7 +4,7 @@ import {chromium} from 'playwright';
 import {createSessionServer} from '../server/server.ts';
 
 // Production origin is routed entirely to an in-memory local server. No answers or events leave this test.
-const origin='https://cookgame.shogo0x2e.com';
+const origin='https://coto.shogo0x2e.com';
 const app=await createSessionServer({port:0,allowedOrigins:[origin]});await app.listen();
 const base=`http://127.0.0.1:${app.server.address().port}`;
 const browser=await chromium.launch({channel:process.env.E2E_BROWSER??'chrome',headless:true});
@@ -63,7 +63,7 @@ try{
  assert.equal((await events('game_start')).length,1);
  await page.locator('[data-game="finish"]').click();
  await page.locator('[data-stage="handoff"]').click();await page.locator('[data-stage="recipes"]').click();
- await page.locator('[data-recipe="nikujaga"]').click();await page.locator('[data-action="show-child"]').click();
+ await page.locator('[data-recipe="nikujaga"][data-action="open-recipe"]').click();await page.locator('[data-action="show-child"]').click();
  await page.locator('[data-stage="child-survey"]').click();
  for(const question of ['game_fun','help_intent'])await page.locator(`input[name="${question}"][value="6"]`).check();
  await page.locator('[name="playFrequency"][value="daily"]').check();

@@ -9,6 +9,14 @@ export function inventorySelection(selected,stock=defaultStock){
  const otherItems=Object.entries(inventoryItems).filter(([key,item])=>stock.has(key)&&item.kind!=='utility'&&!selectedKeys.has(key));
  return {availableFoodIds,missingFoodIds:[...new Set(selected)].filter(id=>foodStockKeys[id]&&!availableFoodIds.includes(id)),otherItems};
 }
+/** Coto PoC v2: default pantry basics plus stock keys for 0–2 use-up foods (mirrors src/coto.ts). */
+export function stockForUseUp(useUp, base = defaultStock) {
+ const stock = new Set(base);
+ for (const id of [...new Set(Array.isArray(useUp) ? useUp : [])].slice(0, 2)) {
+  for (const key of foodStockKeys[id] ?? []) stock.add(key);
+ }
+ return stock;
+}
 export const recipeMaterials=recipe=>data.recipeMaterials[recipe.id];
 export function inventoryFor(recipe,stock=defaultStock){
  const rows=recipeMaterials(recipe);

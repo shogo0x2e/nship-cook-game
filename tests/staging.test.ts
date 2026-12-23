@@ -73,6 +73,6 @@ test('analytics stays off on staging hosts and when runtime config disables it',
   assert.equal(isStagingHostname('coto-stg.shogo0x2e.com'), true);
   assert.equal(analyticsEnabled('https://coto-stg.shogo0x2e.com/'), false);
   assert.equal(analyticsEnabled('https://coto-stg.shogo0x2e.com/', {analyticsEnabled: true}), false);
-  assert.equal(analyticsEnabled('https://cookgame.shogo0x2e.com/', {analyticsEnabled: false}), false);
-  assert.equal(analyticsEnabled('https://cookgame.shogo0x2e.com/', {analyticsEnabled: true}), true);
+  assert.equal(analyticsEnabled('https://coto.shogo0x2e.com/', {analyticsEnabled: false}), false);
+  assert.equal(analyticsEnabled('https://coto.shogo0x2e.com/', {analyticsEnabled: true}), true);
 });

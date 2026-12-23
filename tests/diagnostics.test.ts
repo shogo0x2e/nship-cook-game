@@ -42,7 +42,7 @@ test('Chromium-based browsers and iOS Chrome are identified separately without e
  assert.equal(diagnosticBrowser('Version/26.0 Mobile/15 Safari/604.1').name,'Safari');
 });
 test('allowlist drops survey text, credentials, request details, media, landmarks and source query strings',()=>{
- const secret='PRIVATE_SENTINEL';const origin='https://cookgame.shogo0x2e.com';
+ const secret='PRIVATE_SENTINEL';const origin='https://coto.shogo0x2e.com';
  const result=sanitizeDiagnostic({event_id:'a'.repeat(32),message:secret,request:{url:secret,headers:{Authorization:secret}},user:{email:secret},breadcrumbs:[{message:secret}],extra:{comment:secret,points:secret},
   tags:{diagnostic_code:'pose_inference',error_kind:'TypeError',comment:secret},contexts:{diagnostics:{samples:50,width:640,points:secret},private:{comment:secret}},
   exception:{values:[{type:secret,value:secret,stacktrace:{frames:[{filename:origin+'/assets/app-check.js?token='+secret,function:'detect',lineno:10,vars:{points:secret}}, {filename:'https://external.test/'+secret}]}}]}},

@@ -96,7 +96,7 @@ DATA_DIR=/path/to/data node scripts/reset-password.mjs <username> < /path/to/pri
 
 ```sh
 HOST=0.0.0.0 PORT=8787 DATA_DIR=/data \
-ALLOWED_ORIGINS=https://cookgame.shogo0x2e.com \
+ALLOWED_ORIGINS=https://coto.shogo0x2e.com \
 APP_REVISION=<release-commit> npm start
 ```
 

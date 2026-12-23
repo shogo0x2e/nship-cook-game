@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {analyticsEnabled,createFlowAnalytics} from '../src/analytics.ts';
 
 test('GA runs only on the production site outside demo mode',()=>{
-  assert.equal(analyticsEnabled('https://cookgame.shogo0x2e.com/'),true);
-  for(const url of ['http://localhost:5173/','https://cookgame.shogo0x2e.com/?demo=1','https://cookgame.shogo0x2e.com/legacy.html','https://cookgame.shogo0x2e.com/poc.html','https://cookgame.shogo0x2e.com.evil.test/','http://cookgame.shogo0x2e.com/'])assert.equal(analyticsEnabled(url),false);
+  assert.equal(analyticsEnabled('https://coto.shogo0x2e.com/'),true);
+  for(const url of ['http://localhost:5173/','https://coto.shogo0x2e.com/?demo=1','https://coto.shogo0x2e.com/legacy.html','https://coto.shogo0x2e.com/poc.html','https://coto.shogo0x2e.com.evil.test/','http://coto.shogo0x2e.com/'])assert.equal(analyticsEnabled(url),false);
 });
 
 test('GA screens use fixed names and URLs; repeated renders do not create views',()=>{

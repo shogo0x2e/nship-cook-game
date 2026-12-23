@@ -22,7 +22,7 @@ CHANNELS = {
         'ref': 'refs/heads/production',
         'prefix': 'production',
         'allowed_origins': 'https://coto.shogo0x2e.com,https://cookgame.shogo0x2e.com',
-        'experience_origin': 'https://cookgame.shogo0x2e.com',
+        'experience_origin': 'https://coto.shogo0x2e.com',
         'env': [('DATA_DIR', '/data'), ('ALLOWED_ORIGINS', 'https://coto.shogo0x2e.com,https://cookgame.shogo0x2e.com')],
         'staging': False,
     },

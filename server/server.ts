@@ -10,11 +10,12 @@ import { SessionError, strictObject } from './session-store.ts';
 import { AccountStore } from './account-store.ts';
 import { FamilyStore } from './family-store.ts';
 import { ExperienceStore } from './experience-store.ts';
+import { PocStore } from './poc-store.ts';
 import {requireSurveyExportKey,surveySnapshot} from './survey-export.ts';
 import { questionnaireVersion, recipeVersion, conceptVersion } from '../src/experience-protocol.ts';
 import type { Role } from '../src/shared.ts';
 const MAX_BODY=16*1024;
-const MIME:Record<string,string>={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.wasm':'application/wasm','.task':'application/octet-stream','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2'};
+const MIME:Record<string,string>={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json; charset=utf-8','.wasm':'application/wasm','.task':'application/octet-stream','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2'};
 export type ServerOptions={host?:string;port?:number;dist?:string;tlsCert?:string;tlsKey?:string;dataPath?:string;allowedOrigins?:string[];surveyExportToken?:string;legacyRecoveryIds?:string[];appEnv?:string;robotsNoindex?:boolean;disableAnalytics?:boolean};
 function json(res:ServerResponse,status:number,data:unknown){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
 async function body(req:IncomingMessage,maxBytes=MAX_BODY):Promise<unknown>{
@@ -37,6 +38,7 @@ export async function createSessionServer(options:ServerOptions={}){
   const host=options.host??'127.0.0.1';const port=options.port??8787;const dist=resolve(options.dist??fileURLToPath(new URL('../dist',import.meta.url)));const accounts=new AccountStore(options.dataPath??':memory:');const store=new FamilyStore(accounts);const limiter=new Limiter();
   if(options.surveyExportToken!==undefined&&!/^[a-f0-9]{64}$/.test(options.surveyExportToken))throw new Error('Invalid survey export key');
   const experiences=new ExperienceStore(accounts.db,options.legacyRecoveryIds);
+  const poc=new PocStore(accounts.db);
   if(Boolean(options.tlsCert)!==Boolean(options.tlsKey))throw new Error('Set both TLS_CERT and TLS_KEY');
   const secure=Boolean(options.tlsCert);const scheme=secure?'https':'http';
   const appEnv=options.appEnv??process.env.APP_ENV??'production';
@@ -81,6 +83,20 @@ export async function createSessionServer(options:ServerOptions={}){
         if(path==='/api/runtime-config'&&req.method==='GET'){json(res,200,{appEnv,robotsNoindex,disableAnalytics,analyticsEnabled:!disableAnalytics&&appEnv!=='staging'});return;}
         if(path==='/api/experience-version'&&req.method==='GET'){
           json(res,200,{flow:'anonymous-poc-v1',questionnaireVersion,recipeVersion,conceptVersion,persistence:'sqlite'});return;
+        }
+        if(path==='/api/poc/adoptions'&&req.method==='POST'){
+          limiter.check('poc-adoption',identity,120,60_000);
+          json(res,200,poc.recordAdoption(await body(req)));return;
+        }
+        if(path==='/api/poc/telemetry'&&req.method==='POST'){
+          limiter.check('poc-telemetry',identity,120,60_000);
+          json(res,200,poc.recordTelemetry(await body(req)));return;
+        }
+        if(path==='/api/poc/recommendations'&&req.method==='GET'){
+          const household=new URLSearchParams(requested.search.slice(1)).get('household');
+          const selected=new URLSearchParams(requested.search.slice(1)).getAll('selected');
+          if(!household)throw new SessionError(400,'household required');
+          json(res,200,poc.recommendations(household,selected));return;
         }
         if(path==='/api/operator/survey-snapshot'){
           limiter.check('survey-export',identity,60,60_000);
@@ -144,7 +160,7 @@ export async function createSessionServer(options:ServerOptions={}){
   const server=secure?https.createServer({cert:await readFile(options.tlsCert!),key:await readFile(options.tlsKey!),maxHeaderSize:8192},handler):http.createServer({maxHeaderSize:8192},handler);
   server.requestTimeout=15_000;server.headersTimeout=10_000;server.keepAliveTimeout=5_000;
   server.once('close',()=>accounts.close());
-  return{server,store,experiences,listen:()=>new Promise<void>((resolve,reject)=>{server.once('error',reject);server.listen(port,host,()=>{server.off('error',reject);resolve();});})};
+  return{server,store,experiences,poc,listen:()=>new Promise<void>((resolve,reject)=>{server.once('error',reject);server.listen(port,host,()=>{server.off('error',reject);resolve();});})};
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
   const host=process.env.HOST??'127.0.0.1';const port=Number(process.env.PORT??8787);

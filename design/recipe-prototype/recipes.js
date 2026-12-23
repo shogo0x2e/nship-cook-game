@@ -25,8 +25,23 @@ export const cookingFlow = recipe => [
  : flowPhotos.recipes[recipe.id]?.[step.title])}));
 export const duration = recipe => recipe.timeLabel || `約${recipe.minutes}分`;
 export const matches = (recipe, ids) => foods.filter(food => recipe.match.includes(food.id) && ids.includes(food.id));
-export function suggestions(ids, showAll = false) {
- const ranked=recipes.map((recipe,index)=>({recipe,index,hits:matches(recipe,ids).length})).filter(item=>showAll||!ids.length||item.hits).sort((a,b)=>b.hits-a.hits||a.index-b.index);
+// Coto PoC v2 recency penalty: mirrors src/coto.ts `recencyPenalty`/`rankRecipes`.
+// History entries: {recipeId, action:'recommended'|'stocked'|'cooked', createdAt, top1?}.
+// 0–3 days: -2.0, 4–7 days: -1.0, 8+ days: 0; `recommended` counts only for top-1.
+export function recencyPenalty(action, days, top1 = false) {
+ if (action === 'recommended' && !top1) return 0;
+ if (days <= 3) return -2.0;
+ if (days <= 7) return -1.0;
+ return 0;
+}
+export function daysSince(iso, now = new Date()) {
+ const then = Date.parse(iso);
+ if (!Number.isFinite(then)) return Infinity;
+ return Math.max(0, Math.floor((now.getTime() - then) / 86_400_000));
+}
+export function suggestions(ids, showAll = false, history = [], now = new Date()) {
+ const penaltyFor = id => Math.min(0, ...history.filter(entry => entry.recipeId === id).map(entry => recencyPenalty(entry.action, daysSince(entry.createdAt, now), entry.top1)));
+ const ranked=recipes.map((recipe,index)=>({recipe,index,penalty:penaltyFor(recipe.id),score:matches(recipe,ids).length+penaltyFor(recipe.id)})).filter(item=>showAll||!ids.length||matches(item.recipe,ids).length).sort((a,b)=>b.score-a.score||b.penalty-a.penalty||a.index-b.index);
  const result=[],used=new Set();
  while(ranked.some(item=>!used.has(item.recipe.id))){
   const categories=new Set();

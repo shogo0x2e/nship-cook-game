@@ -1,4 +1,4 @@
-import { inventoryVersion } from './inventory.js';
+import { inventoryVersion, stockForUseUp } from './inventory.js';
 import { inventorySummary, inventoryRecipes, inventoryMaterials } from './inventory-view.js';
 import { foods, recipes, matches, suggestions, childTaskFor, foodPairs, categoryLabels, duration, cookingFlow } from './recipes.js';
 import { questionnaireVersion, scale, questions, playFrequencyQuestion, playFrequencyOptions, freshSurvey, missingQuestions, surveyQuestionCount, surveyForm } from './survey.js';
@@ -38,7 +38,7 @@ function browserId() {
   const id=crypto.randomUUID();try { localStorage.setItem(name,id); } catch { /* This visit still has an identifier. */ }return id;
 }
 const deviceId=browserId();
-const freshState = () => ({ started: false, returnPortrait: false, caught: [], evidence: {}, gameFinished: false, gameInput: 'demo', key: newKey(), sequence: 0, receipt: null, finalPacket: null, score: 0, recipeId: null, showAll: false, stage: 'intro', sessionId: newExperienceId(), createdAt: new Date().toISOString(), participant: freshParticipant(), market: freshMarket(), surveys: { child: freshSurvey(), parent: freshSurvey() } });
+const freshState = () => ({ started: false, returnPortrait: false, caught: [], evidence: {}, gameFinished: false, gameInput: 'demo', inputMode: 'touch', key: newKey(), sequence: 0, receipt: null, finalPacket: null, score: 0, recipeId: null, showAll: false, stage: 'intro', sessionId: newExperienceId(), createdAt: new Date().toISOString(), participant: freshParticipant(), market: freshMarket(), surveys: { child: freshSurvey(), parent: freshSurvey() }, useUpIngredients: [], pickerDraft: [], pickerConfirmed: false, pickerOpenedAt: null, parentInputMs: null, parentReviewMs: null, recipesOpenedAt: null, stockedIds: [], cookPrompt: null, adoptions: [] });
 let state = freshState();
 const initialResume = () => {
   if(!production)return null;
@@ -111,10 +111,10 @@ function packet(complete = false) {
     sequence: ++state.sequence, age: Number(state.participant.age), demo: demoMode, stage: complete ? 'done' : state.stage,
     selectedIngredients: [...new Set(state.caught)], evidence, recipeId: state.recipeId,
     child: { answers: { ...state.surveys.child.answers }, comment: state.surveys.child.comment, playFrequency: state.surveys.child.playFrequency || null },
-    parent: { answers: { ...state.surveys.parent.answers }, comment: state.surveys.parent.comment, gameplayStatus: state.surveys.parent.gameplayStatus || null, gameplayComment: state.surveys.parent.gameplayComment, employmentStatus: state.surveys.parent.employmentStatus || null },
+    parent: { answers: { ...state.surveys.parent.answers }, comment: state.surveys.parent.comment, gameplayStatus: state.surveys.parent.gameplayStatus || null, gameplayComment: state.surveys.parent.gameplayComment, employmentStatus: state.surveys.parent.employmentStatus || null, ...(state.surveys.parent.burdenChange?{burdenChange:state.surveys.parent.burdenChange}:{}), ...(state.surveys.parent.gratitudeReaction?{gratitudeReaction:state.surveys.parent.gratitudeReaction}:{}), ...(state.surveys.parent.weeklyUse?{weeklyUse:state.surveys.parent.weeklyUse}:{}) },
     serviceFeedback: { interestedFeatures: [...market.interestedFeatures], comment: market.featureComment },
     payment: validBudget(market) ? { kind: market.budgetKind, maxMonthlyYen: market.budgetKind === 'paid' ? Number(market.maxMonthlyYen) : market.budgetKind === 'free' ? 0 : null } : null,
-    gameInput: state.gameInput, complete,
+    gameInput: state.gameInput, inputMode: state.inputMode, pocV2: { useUpIngredients: [...state.useUpIngredients], parentInputMs: state.parentInputMs, parentReviewMs: state.parentReviewMs, wtp: state.market.wtp || null, wtpReason: state.market.wtpReason || '' }, complete,
   }};
 }
 function checkpoint() {
@@ -125,6 +125,7 @@ function checkpoint() {
 }
 function acceptSaved(ack, key=state.key) {
   if (key !== state.key || ack.id !== state.sessionId || !ack.complete || !ack.receipt || !state.finalPacket) return;
+  void postPoc('/api/poc/telemetry', { sessionId: state.sessionId, householdId: deviceId, inputMode: state.inputMode, parentInputMs: state.parentInputMs, parentReviewMs: state.parentReviewMs, useUpIngredients: [...state.useUpIngredients], completed: true });
   runtime.analytics?.completeSurvey();
   state.receipt = ack.receipt; sendError = ''; sending = false; save(); go('done');
 }
@@ -160,6 +161,11 @@ function updateSurvey(form) {
   if (role === 'child') response.playFrequency = String(data.get('playFrequency') || '');
   if (role === 'parent') { response.gameplayStatus = String(data.get('gameplayStatus') || ''); response.gameplayComment=String(data.get('gameplayComment') || ''); response.employmentStatus=String(data.get('employmentStatus') || ''); }
   if (role === 'parent') { state.market.experienceCompletedAt = null; state.market.submittedAt = null; }
+  if (role === 'parent') {
+    response.burdenChange = String(data.get('burdenChange') || '');
+    response.gratitudeReaction = String(data.get('gratitudeReaction') || '');
+    response.weeklyUse = String(data.get('weeklyUse') || '');
+  }
   const missing = missingQuestions(role, response);
   document.querySelector('#survey-progress').textContent = `回答済み ${surveyQuestionCount(role) - missing.length} / ${surveyQuestionCount(role)}`;
   form.querySelectorAll('[data-question-row]').forEach(row => row.classList.toggle('is-missing', row.classList.contains('is-missing') && missing.some(q => q.id === row.dataset.questionRow)));
@@ -202,7 +208,7 @@ function introView() {
     ['レシピの推薦を見る', '選んだ食材を使った料理と、子どもがお手伝いできる工程を確認します。'],
     ['アンケートに答える', 'ゲームの楽しさや、提案された分担について伺います。'],
   ];
-  return `<h1 class="intro-title">食材選びから始める、<br>共働き家庭の<br>親子のごはんづくり</h1><div class="intro-study"><p>芝浦工業大学 ビジネスコンテストプロジェクトでは、アンケート調査の結果をもとに、親子のごはんづくりを支えるアプリを考えました。</p><p>使いやすさや、提案された料理の分担への納得感を確かめるため、体験とアンケートへのご協力をお願いします。</p><p>主な対象は、8歳以下のお子さんがいる共働き家庭ですが、幅広いご意見を集めていますので、対象に当てはまらない方も、ぜひご参加ください。</p></div><h2 class="experience-flow-title">体験の流れ（3分程度）</h2><ol class="experience-steps">${steps.map(([title,copy],i)=>`<li><div class="experience-step-image step-image-${i+1}" role="img" aria-label="${title}のイメージ"></div><div class="experience-step-copy"><span>${i+1}</span><div><h2>${title}</h2><p>${copy}</p></div></div></li>`).join('')}</ol><form id="participant-form">${participantFields(state.participant)}<button type="submit" class="primary">子どもに渡して体験を開始<span aria-hidden="true">→</span></button></form><p class="privacy">利用状況の把握にGoogleアナリティクスを使用します。アンケートの回答内容は送信しません。</p>${contactView()}`;
+  return `<p class="eyebrow">Coto</p><h1 class="intro-title">食材選びから始める、<br>共働き家庭の<br>親子のごはんづくり</h1><div class="intro-study"><p>芝浦工業大学 ビジネスコンテストプロジェクトでは、アンケート調査の結果をもとに、親子のごはんづくりを支えるアプリを考えました。</p><p>使いやすさや、提案された料理の分担への納得感を確かめるため、体験とアンケートへのご協力をお願いします。</p><p>主な対象は、8歳以下のお子さんがいる共働き家庭ですが、幅広いご意見を集めていますので、対象に当てはまらない方も、ぜひご参加ください。</p></div><h2 class="experience-flow-title">体験の流れ（3分程度）</h2><ol class="experience-steps">${steps.map(([title,copy],i)=>`<li><div class="experience-step-image step-image-${i+1}" role="img" aria-label="${title}のイメージ"></div><div class="experience-step-copy"><span>${i+1}</span><div><h2>${title}</h2><p>${copy}</p></div></div></li>`).join('')}</ol><form id="participant-form">${participantFields(state.participant)}<button type="submit" class="primary">子どもに渡して体験を開始<span aria-hidden="true">→</span></button></form><p class="privacy">利用状況の把握にGoogleアナリティクスを使用します。アンケートの回答内容は送信しません。</p>${contactView()}`;
 }
 
 function resumeView() {
@@ -238,11 +244,12 @@ async function resumeLegacy() {
 }
 
 function cameraView() {
- return `<div class="camera-launch"><h1 class="sr-only">ゲームを始める</h1><button class="primary camera-launch-button" data-action="start-camera-game"><span>カメラを起動して、<br>ゲームを始める</span><span aria-hidden="true">→</span></button><p class="privacy">カメラ映像は端末内だけで使い、送信・保存しません。<br>動作の改善のため、端末の種類やエラー情報を収集します。</p></div>`;
+ return `<div class="camera-launch"><h1 class="sr-only">ゲームを始める</h1><p class="eyebrow">Coto</p><p class="lead">あそびかたをえらんでね。</p><div class="input-mode-choices"><button class="primary input-mode-choice" data-action="start-touch-game"><span>タッチであそぶ（おすすめ・手持ちOK）</span><small>指やマウスでかごをうごかすよ。カメラはいらないよ。</small><span aria-hidden="true">→</span></button><button class="secondary input-mode-choice" data-action="start-camera-game"><span>カメラであそぶ（全身）</span><small>顔と両ひじ・両手がうつるようにしてね。</small><span aria-hidden="true">→</span></button></div><p class="privacy">カメラ映像は端末内だけで使い、送信・保存しません。<br>動作の改善のため、端末の種類やエラー情報を収集します。</p></div>`;
 }
 
 function gameView() {
-  if (production || state.gameInput==='camera') return '<div id="native-game" class="native-game"></div><nav class="game-navigation" aria-label="ゲームの操作"><button class="text-action" data-action="go" data-stage="camera">開始画面に戻る</button><button class="text-action" data-action="demo-game">カメラなしで試す</button><button class="text-action" data-action="skip-game">ゲームを終了して先に進む</button></nav>';
+  if (production) return '<div id="native-game" class="native-game"></div><nav class="game-navigation" aria-label="ゲームの操作"><button class="text-action" data-action="go" data-stage="camera">開始画面に戻る</button><button class="text-action" data-action="demo-game">カメラなしで試す</button><button class="text-action" data-action="skip-game">ゲームを終了して先に進む</button></nav>';
+  if (state.gameInput==='camera') return '<div id="native-game" class="native-game"></div><nav class="game-navigation" aria-label="ゲームの操作"><button class="text-action" data-action="go" data-stage="camera">開始画面に戻る</button><button class="text-action" data-action="demo-game">カメラなしで試す</button><button class="text-action" data-action="skip-game">ゲームを終了して先に進む</button></nav>';
   const pair = foodPairs[Math.min(state.caught.length, foodPairs.length - 1)];
   return `${heading('子ども', 'すきなほうを<br>キャッチしよう。')}<p class="demo-label">画面確認用：食材をタップして進みます</p><div class="simple-game"><div class="game-top"><b>${state.score} <small>点</small></b><span>${state.caught.length} / ${foodPairs.length} キャッチ</span></div><div class="catch-choices">${pair.map(id => foods.find(food => food.id === id)).map(food => `<button data-action="catch" data-food="${food.id}" aria-label="${food.name}をキャッチ"><span>${food.emoji}</span><small>${food.name}</small></button>`).join('')}</div><div class="demo-character" aria-hidden="true"><div class="demo-face">◡</div><img src="/avatar/body.png" alt=""></div></div>${chips(state.caught)}<button class="text-action" data-action="go" data-stage="result">ここまでで終わる</button>`;
 }
@@ -257,10 +264,37 @@ function handoffView() {
   return `<div class="center-view">${heading('子ども → 親', '親に<br>わたしてください。', '続いて、保護者がレシピを確認します。')}${button('親が受け取りました', 'go', 'data-stage="recipes"')}</div>`;
 }
 
+// Coto PoC v2: local recipe history (mirrors server household_recipe_history) for recency ranking.
+let pocHistory = [];
+try { pocHistory = JSON.parse(localStorage.getItem('coto-history-v1') || '[]'); if (!Array.isArray(pocHistory)) pocHistory = []; } catch { pocHistory = []; }
+function persistPocHistory() { try { localStorage.setItem('coto-history-v1', JSON.stringify(pocHistory.slice(-100))); } catch {} }
+async function postPoc(path, payload) {
+  if (!production) return;
+  try { await fetch(path, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); } catch {}
+}
+function adoptionButtons(recipe) {
+  return `<div class="adoption-actions"><button class="secondary small" data-action="stock-recipe" data-recipe="${recipe.id}">${state.stockedIds.includes(recipe.id) ? '今週の候補に残しました ✓' : '今週の候補に残す'}</button><button class="secondary small" data-action="cook-recipe" data-recipe="${recipe.id}">今日作った！</button></div>`;
+}
+function pickerView() {
+  if (state.pickerConfirmed) {
+    return state.useUpIngredients.length ? `<section class="use-up-picker is-done" aria-label="使い切りたい食材"><p>今日使い切りたい食材：${state.useUpIngredients.map(id => foods.find(f => f.id === id)?.name).join('・')}</p><button class="text-action" data-action="edit-use-up">えらびなおす</button></section>` : `<section class="use-up-picker is-done"><p>在庫サンプルをそのまま使います。</p><button class="text-action" data-action="edit-use-up">使い切りたい食材をえらぶ</button></section>`;
+  }
+  return `<section class="use-up-picker" aria-label="今日使い切りたい食材"><h2>今日使い切りたい食材（0〜2個えらぶ）</h2><p>選んだ食材を優先して、家にあるものとして扱います。えらばなくても遊べます。</p><div class="use-up-chips">${foods.map(food => `<button class="use-up-chip${state.pickerDraft.includes(food.id) ? ' is-selected' : ''}" data-action="toggle-use-up" data-food="${food.id}" aria-pressed="${state.pickerDraft.includes(food.id)}"><span aria-hidden="true">${food.emoji}</span>${food.name}</button>`).join('')}</div><p class="selection-count" aria-live="polite">${state.pickerDraft.length} / 2 個</p><div class="picker-actions">${button('この食材で候補を見る', 'confirm-use-up')}${secondary('スキップして遊ぶ', 'skip-use-up')}</div></section>`;
+}
+function cookPromptView() {
+  if (!state.cookPrompt) return '';
+  const recipe = recipes.find(item => item.id === state.cookPrompt);
+  if (!recipe) return '';
+  return `<form id="cook-prompt" class="cook-prompt"><h2>${esc(recipe.name)}を作りましたか？</h2><label>子どももお手伝いした？<select name="helpedByChild"><option value="">えらんでください（任意）</option><option value="yes">はい、お手伝いした</option><option value="no">今回はなかった</option></select></label><label>親からの「ありがとう」への反応は？<textarea name="childReaction" rows="2" maxlength="1000" placeholder="例：笑ってくれた／「うれしい」と言った（任意）"></textarea></label><div class="picker-actions"><button type="button" class="primary" data-action="cook-confirm">記録する<span aria-hidden="true">→</span></button><button type="button" class="secondary" data-action="cook-cancel">やめる</button></div></form>`;
+}
 function recipeListView() {
-  const list = suggestions(state.caught, state.showAll);
-  const cards = inventoryRecipes(list, state.caught, recipe => button('レシピを見る', 'open-recipe', `data-recipe="${recipe.id}" aria-label="${recipe.name}のレシピを見る"`));
-  return `${heading('保護者の方へ', 'お子さんの好みと、<br>家にあるものから提案します。')}${inventorySummary(state.caught)}${list.length ? cards : `<div class="empty-state"><h2>この${recipes.length}品には、<br>一致する食材がありません。</h2><p>使う食材を見直すか、参考としてほかのレシピを見られます。</p>${secondary('参考レシピを見る', 'show-all')}</div>`}${!state.showAll && list.length && list.length < recipes.length ? secondary(`すべてのレシピを見る（${recipes.length}品）`, 'show-all') : ''}`;
+  if (!state.pickerOpenedAt) state.pickerOpenedAt = Date.now();
+  if (!state.recipesOpenedAt) state.recipesOpenedAt = Date.now();
+  const stock = stockForUseUp(state.useUpIngredients);
+  const list = suggestions(state.caught, state.showAll, pocHistory);
+  const cards = inventoryRecipes(list, state.caught, recipe => button('レシピを見る', 'open-recipe', `data-recipe="${recipe.id}" aria-label="${recipe.name}のレシピを見る"`), stock, adoptionButtons);
+  const stocked = state.stockedIds.map(id => recipes.find(r => r.id === id)).filter(Boolean);
+  return `${heading('保護者の方へ', '今週の候補ストック＆買い足しリスト', '無理に明日作る必要はありません。気になったものを残しておけます。')}${pickerView()}${cookPromptView()}${stocked.length ? `<section class="stocked-section" aria-label="今週の候補ストック"><h2>今週の候補ストック</h2><div class="food-chips">${stocked.map(r => `<span class="food-chip">${r.emoji ?? ''}${esc(r.name)}</span>`).join('')}</div></section>` : ''}${inventorySummary(state.caught, stock)}${list.length ? cards : `<div class="empty-state"><h2>この${recipes.length}品には、<br>一致する食材がありません。</h2><p>使う食材を見直すか、参考としてほかのレシピを見られます。</p>${secondary('参考レシピを見る', 'show-all')}</div>`}${!state.showAll && list.length && list.length < recipes.length ? secondary(`すべてのレシピを見る（${recipes.length}品）`, 'show-all') : ''}`;
 }
 
 function chooseRecipe(recipe) {
@@ -276,7 +310,7 @@ function recipeDetailView(recipe) {
     ${photo(recipe, 'recipe-photo detail-photo')}<h1 class="recipe-title">${recipe.name}</h1>
     <div class="recipe-meta"><span>${duration(recipe)}</span><span>${recipe.servings}</span></div>
     ${hit.length ? `<p class="match-label">選んだ${hit.map(food => food.name).join('・')}を使います</p>` : ''}
-    <section class="content-section">${inventoryMaterials(recipe)}</section>
+    <section class="content-section">${inventoryMaterials(recipe, stockForUseUp(state.useUpIngredients))}</section>
     <section class="content-section"><h2>料理の流れ</h2><ol class="cooking-overview">${cookingFlow(recipe).map(step => `<li${step.photo ? ' class="has-step-photo"' : ''}><span class="role-label ${step.role === 'child' ? 'child-role' : ''}">${step.role === 'child' ? '子ども' : '大人'}</span><div class="flow-step-copy"><b>${step.title}</b><p>${step.detail}</p></div>${step.photo ? `<img class="flow-step-photo" src="${step.photo}" alt="${step.photoAlt}" width="600" height="400" loading="lazy" decoding="async">` : ''}</li>`).join('')}</ol></section>
     ${credit(recipe)}<div class="sticky-action">${button('子どもに渡す', 'show-child')}</div>`;
 }
@@ -383,8 +417,45 @@ document.addEventListener('click', event => {
   if (action === 'review') reviewJump(target.dataset.stage);
   if (action === 'sample') { const participant = state.participant; state = freshState(); state.participant = participant; sample(); go('recipes'); }
   if (action === 'reset') { nativeGame?.destroy();nativeGame=null; pendingResume=null;recoveryError='';if(production){clearResume(demoMode);if(!demoMode)dismissLegacyRecovery(deviceId);}state = freshState(); storageNotice = ''; go('intro');if(production)void runtime.flushOutbox(); }
-  if (action === 'start-camera-game') {gameEntryRequested=true;state.caught=[];state.evidence={};state.gameFinished=false;state.score=0;state.recipeId=null;state.gameInput='camera';go('game');}
-  if (action === 'demo-game') { gameEntryRequested=true;state.caught = []; state.evidence = {}; state.gameFinished = false; state.score = 0; state.recipeId = null; state.gameInput = 'demo'; go('game'); }
+  if (action === 'start-camera-game') {gameEntryRequested=true;state.caught=[];state.evidence={};state.gameFinished=false;state.score=0;state.recipeId=null;state.gameInput='camera';state.inputMode='camera';go('game');}
+  if (action === 'start-touch-game') {gameEntryRequested=true;state.caught=[];state.evidence={};state.gameFinished=false;state.score=0;state.recipeId=null;state.gameInput='demo';state.inputMode='touch';go('game');}
+  if (action === 'demo-game') { gameEntryRequested=true;state.caught = []; state.evidence = {}; state.gameFinished = false; state.score = 0; state.recipeId = null; state.gameInput = 'demo'; state.inputMode = 'touch'; go('game'); }
+  if (action === 'toggle-use-up') {
+    const id = target.dataset.food;
+    state.pickerDraft = state.pickerDraft.includes(id) ? state.pickerDraft.filter(x => x !== id) : (state.pickerDraft.length >= 2 ? state.pickerDraft : [...state.pickerDraft, id]);
+    render();
+  }
+  if (action === 'confirm-use-up' || action === 'skip-use-up') {
+    state.useUpIngredients = action === 'skip-use-up' ? [] : [...state.pickerDraft];
+    state.pickerConfirmed = true;
+    state.parentInputMs = state.pickerOpenedAt ? Date.now() - state.pickerOpenedAt : null;
+    try { localStorage.setItem('coto-use-up-v1', JSON.stringify(state.useUpIngredients)); } catch {}
+    save(); render();
+  }
+  if (action === 'edit-use-up') { state.pickerConfirmed = false; state.pickerDraft = [...state.useUpIngredients]; state.pickerOpenedAt = Date.now(); render(); }
+  if (action === 'stock-recipe') {
+    const id = target.dataset.recipe;
+    if (!state.parentReviewMs && state.recipesOpenedAt) state.parentReviewMs = Date.now() - state.recipesOpenedAt;
+    if (!state.stockedIds.includes(id)) state.stockedIds.push(id);
+    pocHistory.push({ recipeId: id, action: 'stocked', createdAt: new Date().toISOString() }); persistPocHistory();
+    state.adoptions.push({ recipeId: id, action: 'stocked' });
+    void postPoc('/api/poc/adoptions', { householdId: deviceId, sessionId: state.sessionId, recipeId: id, action: 'stocked', helpedByChild: null, childReaction: null, parentReviewMs: state.parentReviewMs });
+    save(); render();
+  }
+  if (action === 'cook-recipe') { state.cookPrompt = target.dataset.recipe; render(); }
+  if (action === 'cook-cancel') { state.cookPrompt = null; render(); }
+  if (action === 'cook-confirm') {
+    const form = document.querySelector('#cook-prompt'); const data = form ? new FormData(form) : new FormData();
+    const helped = data.get('helpedByChild'); const reaction = String(data.get('childReaction') || '');
+    if (!state.parentReviewMs && state.recipesOpenedAt) state.parentReviewMs = Date.now() - state.recipesOpenedAt;
+    const id = state.cookPrompt; state.cookPrompt = null;
+    if (id) {
+      pocHistory.push({ recipeId: id, action: 'cooked', createdAt: new Date().toISOString() }); persistPocHistory();
+      state.adoptions.push({ recipeId: id, action: 'cooked', helpedByChild: helped === 'yes' ? true : helped === 'no' ? false : null, childReaction: reaction || null });
+      void postPoc('/api/poc/adoptions', { householdId: deviceId, sessionId: state.sessionId, recipeId: id, action: 'cooked', helpedByChild: helped === 'yes' ? true : helped === 'no' ? false : null, childReaction: reaction || null, parentReviewMs: state.parentReviewMs });
+    }
+    save(); render();
+  }
   if (action === 'skip-game') { state.gameFinished = true; state.returnPortrait=phoneViewport(); save(); go(state.returnPortrait&&innerWidth>innerHeight?'result':'handoff'); }
   if (action === 'market-back') { state.market.step = target.dataset.step; save(); go('parent-survey',state.market.step); }
   if (action === 'market-next') { state.market.step = 'budget'; save(); go('parent-survey','budget'); }
@@ -449,6 +520,7 @@ function updateMarket(form, target) {
   market.maxMonthlyYen = input.value;
   market.interestedFeatures=data.getAll('interestedFeatures').map(String);
   market.featureComment=String(data.get('featureComment')||'');
+  market.wtp=String(data.get('wtp')||''); market.wtpReason=String(data.get('wtpReason')||'');
   market.submittedAt = null; state.surveys.parent.submittedAt = null; save();
   if(production){clearTimeout(draftTimer);draftTimer=setTimeout(checkpoint,900);}
 }

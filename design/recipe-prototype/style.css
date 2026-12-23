@@ -1583,3 +1583,19 @@ html[data-mode=production] body.is-game .game-help{display:none;}
 .play-frequency-options .choice-card{align-items:center;}
 .play-frequency-options .choice-card input{margin:0;}
 @media(max-width:600px){.play-frequency-options{grid-template-columns:1fr;}}
+
+/* Coto PoC v2 */
+.pwa-install-hint{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fffdf5;border:1px solid #d9d8c8;border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.input-mode-choices{display:grid;gap:12px;width:100%;max-width:480px}
+.input-mode-choice{display:grid;gap:4px;text-align:left;min-height:88px}
+.input-mode-choice small{font-weight:400;opacity:.8}
+.use-up-picker,.cook-prompt,.stocked-section{border:1px solid #d9d8c8;border-radius:16px;padding:16px;background:#fffdf5;margin:16px 0}
+.use-up-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.use-up-chip{border:1px solid #d9d8c8;border-radius:999px;padding:10px 14px;background:#fff;font:inherit;min-height:44px;cursor:pointer}
+.use-up-chip.is-selected{background:#e3ecd8;border-color:#456a42}
+.picker-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.adoption-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cook-prompt label{display:grid;gap:6px;margin:10px 0;font-weight:700}
+.cook-prompt select,.cook-prompt textarea,.end-survey select{font:inherit;padding:10px;border:1px solid #d9d8c8;border-radius:10px}
+.end-survey label{display:grid;gap:6px;margin:10px 0}
+.native-game .field{touch-action:none}
