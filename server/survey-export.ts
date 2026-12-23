@@ -46,7 +46,7 @@ export function pocV2Metrics(db:DatabaseSync){
  };
 }
 export function surveySnapshot(db:DatabaseSync){
- const records=db.prepare('SELECT id,receipt,age,child_mode,questionnaire_version,recipe_id,created_at,completed_at,payload FROM experience_responses WHERE complete=1 AND demo=0 ORDER BY created_at,id LIMIT 5001').all();
+ const records=db.prepare('SELECT id,receipt,age,child_mode,questionnaire_version,recipe_id,created_at,completed_at,payload FROM experience_responses WHERE complete=1 AND demo=0 ORDER BY created_at,rowid LIMIT 5001').all();
  if(records.length>5000)throw new SessionError(503,'Export exceeds the configured response limit');
  const rows=records.map(row=>{
   const p=JSON.parse(row.payload as string);
