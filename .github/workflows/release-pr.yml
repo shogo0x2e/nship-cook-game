@@ -32,7 +32,7 @@ jobs:
             echo "main is not ahead of production; no Release PR needed."
             exit 0
           fi
-          printf '%s' "$comparison" | jq -r '.commits[] | "- \(.sha[0:7]) \(.commit.message | split("\n")[0])"' | head -n 20 > commits.txt
+          printf '%s' "$comparison" | jq -r '.commits[:20][] | "- \(.sha[0:7]) \(.commit.message | split("\n")[0])"' > commits.txt
           {
             echo "## Release: main → production"
             echo
@@ -51,12 +51,12 @@ jobs:
               echo "_Showing the first 20 of $ahead_by commits._"
             fi
           } > release-pr-body.md
-          existing="$(gh pr list --base production --head main --state open --json number --jq '.[0].number // empty')"
+          existing="$(gh pr list -R "$GITHUB_REPOSITORY" --base production --head main --state open --json number --jq '.[0].number // empty')"
           if [ -n "$existing" ]; then
             echo "Updating existing Release PR #$existing"
-            gh pr edit "$existing" --title "Release: main → production" --body-file release-pr-body.md
+            gh pr edit -R "$GITHUB_REPOSITORY" "$existing" --title "Release: main → production" --body-file release-pr-body.md
           else
             echo "Creating standing Release PR"
-            gh pr create --base production --head main \
+            gh pr create -R "$GITHUB_REPOSITORY" --base production --head main \
               --title "Release: main → production" --body-file release-pr-body.md
           fi
