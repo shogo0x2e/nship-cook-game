@@ -147,7 +147,7 @@ try{
  assert.equal(await slow.locator('#tracking-note').innerText(),'');
  await slow.locator('[data-game="finish"]').click();await slow.close();
  check('3 fps with inference latency and intermittent misses: controls stop on missing input, feedback stays stable, sustained loss and recovery still work');
- const cpu=await browser.newPage();await cpu.goto(`${base}/?demo=1`);
+ const cpuContext=await browser.newContext();const cpu=await cpuContext.newPage();await cpu.goto(`${base}/?demo=1`);
  let cpuResult=null,cpuError;
  for(let attempt=0;attempt<3 && !cpuResult;attempt++){try{cpuResult=await cpu.evaluate(async()=>{
    const {PoseCamera}=await import('/camera-runtime.js');
@@ -164,7 +164,7 @@ try{
   });}catch(error){cpuError=error;}}
  if(!cpuResult)throw cpuError;
  assert.equal(cpuResult.width,640);assert.equal(cpuResult.height,480);assert.ok(Number.isFinite(cpuResult.inferenceMs));
- assert.equal(cpuResult.poses,0);await cpu.close();
+ assert.equal(cpuResult.poses,0);await cpu.close();await cpuContext.close();
  check('the actual CPU Lite model initializes and processes a synthetic camera stream without using a real camera');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  await writeFile('test-results/camera-framing/report.json',JSON.stringify({checks,realCamera:false,syntheticPose:true,runtimeErrors:errors,externalRequests:external},null,2));
