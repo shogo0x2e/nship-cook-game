@@ -11,8 +11,17 @@ type Screen = keyof typeof screens;
 type Params = Record<string, string | boolean>;
 type Send = (event: string, parameters: Params) => void;
 
-export function analyticsEnabled(href: string) {
+// Staging hosts (e.g. coto-stg.shogo0x2e.com) must never send GA4 events.
+// The production-origin check below already excludes them; this explicit
+// hostname guard is defence in depth for any future staging hostname.
+export function isStagingHostname(hostname: string) {
+  return hostname === 'coto-stg.shogo0x2e.com' || hostname.includes('-stg.');
+}
+
+export function analyticsEnabled(href: string, runtime?: {analyticsEnabled?: boolean}) {
+  if (runtime?.analyticsEnabled === false) return false;
   const url = new URL(href);
+  if (isStagingHostname(url.hostname)) return false;
   return url.origin === analyticsOrigin && url.pathname === '/' && url.searchParams.get('demo') !== '1';
 }
 
