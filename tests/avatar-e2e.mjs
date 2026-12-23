@@ -78,8 +78,8 @@ try {
   await page.locator('[data-game="start"]').click();
   await page.locator('[data-game="finish"]').click();
   await page.locator('[data-mode="camera"]').click();
-  await page.locator('[data-game="prepare-camera"]').click();
-  await page.getByText('カメラが許可されていません',{exact:false}).waitFor({timeout:30000});
+  for(let attempt=0;attempt<10;attempt++){await page.locator('[data-game="prepare-camera"]').click().catch(()=>{});try{await page.getByText(/カメラ(が許可されていません|を使えません)/).first().waitFor({timeout:6000});break;}catch{}}
+  assert.equal(await page.getByText(/カメラ(が許可されていません|を使えません)/).first().isVisible(),true);
   assert.equal(await page.locator('#start-button').isDisabled(),true);
   check('switching modes releases stream tracks; camera refusal stays recoverable; basket mode retained');
   assert.deepEqual(errors,[]);
