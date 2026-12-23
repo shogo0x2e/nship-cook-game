@@ -148,6 +148,8 @@ try{
  await slow.locator('[data-game="finish"]').click();await slow.close();
  check('3 fps with inference latency and intermittent misses: controls stop on missing input, feedback stays stable, sustained loss and recovery still work');
  const cpuContext=await browser.newContext();const cpu=await cpuContext.newPage();await cpu.goto(`${base}/?demo=1`);
+await cpu.evaluate(async()=>{const registrations=await navigator.serviceWorker.getRegistrations();await Promise.all(registrations.map(r=>r.unregister()));});
+await cpu.reload();
  let cpuResult=null,cpuError;
  for(let attempt=0;attempt<3 && !cpuResult;attempt++){cpuResult=await cpu.evaluate(async()=>{
    try{
