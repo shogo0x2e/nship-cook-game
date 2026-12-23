@@ -40,7 +40,7 @@ try{
   await page.locator('[data-action="start-camera-game"]').click();
   await page.locator(`${viewport.height>viewport.width?'.landscape-notice':'.game-navigation'} [data-action="skip-game"]`).click();
   if(await page.locator('[data-stage="handoff"]').count())await page.locator('[data-stage="handoff"]').click();
-  await page.locator('[data-stage="recipes"]').click();await page.locator('[data-recipe="nikujaga"]').click();
+  await page.locator('[data-stage="recipes"]').click();await page.locator('[data-recipe="nikujaga"][data-action="open-recipe"]').click();
   await page.locator('[data-action="show-child"]').click();await page.locator('[data-stage="child-survey"]').click();
   await page.locator('[name="game_fun"][value="6"]').check();await page.locator('[name="comment"]').fill('入力直後の感想');
   page=await reopen(page);await layout(page);await page.screenshot({path:`${folder}/${name}-prompt.png`,fullPage:true});

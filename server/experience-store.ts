@@ -11,8 +11,11 @@ function answers(value:unknown,ids:readonly string[],complete:boolean,parent=fal
  const hasGameplay=parent&&Boolean(value&&typeof value==='object'&&Object.hasOwn(value,'gameplayStatus'));
  const hasComment=parent&&Boolean(value&&typeof value==='object'&&Object.hasOwn(value,'gameplayComment'));
  const hasEmployment=parent&&Boolean(value&&typeof value==='object'&&Object.hasOwn(value,'employmentStatus'));
+ const hasBurden=parent&&Boolean(value&&typeof value==='object'&&Object.hasOwn(value,'burdenChange'));
+ const hasGratitude=parent&&Boolean(value&&typeof value==='object'&&Object.hasOwn(value,'gratitudeReaction'));
+ const hasWeekly=parent&&Boolean(value&&typeof value==='object'&&Object.hasOwn(value,'weeklyUse'));
  const hasFrequency=!parent&&Boolean(value&&typeof value==='object'&&Object.hasOwn(value,'playFrequency'));
- const keys=['answers','comment'];if(hasFrequency)keys.push('playFrequency');if(hasGameplay)keys.push('gameplayStatus');if(hasComment)keys.push('gameplayComment');if(hasEmployment)keys.push('employmentStatus');
+ const keys=['answers','comment'];if(hasFrequency)keys.push('playFrequency');if(hasGameplay)keys.push('gameplayStatus');if(hasComment)keys.push('gameplayComment');if(hasEmployment)keys.push('employmentStatus');if(hasBurden)keys.push('burdenChange');if(hasGratitude)keys.push('gratitudeReaction');if(hasWeekly)keys.push('weeklyUse');
  const section=strictObject(value,keys);
  if(typeof section.comment!=='string'||section.comment.length>3000)invalid();
  if(!section.answers||typeof section.answers!=='object'||Array.isArray(section.answers))invalid();
@@ -26,20 +29,33 @@ function answers(value:unknown,ids:readonly string[],complete:boolean,parent=fal
  if(hasComment&&(typeof section.gameplayComment!=='string'||section.gameplayComment.length>3000))invalid();
  if(hasEmployment&&section.employmentStatus!==null&&!employmentStatuses.includes(section.employmentStatus as typeof employmentStatuses[number]))invalid();
  if(complete&&parent&&(!hasEmployment||section.employmentStatus===null))invalid();
+ if(hasBurden&&section.burdenChange!==null&&!['easier','same','harder'].includes(String(section.burdenChange)))invalid();
+ if(hasGratitude&&(typeof section.gratitudeReaction!=='string'||section.gratitudeReaction.length>3000))invalid();
+ if(hasWeekly&&section.weeklyUse!==null&&!['daily','four_to_six_days','two_to_three_days','one_day','less_often'].includes(String(section.weeklyUse)))invalid();
  if(hasFrequency&&section.playFrequency!==null&&!childPlayFrequencies.includes(section.playFrequency as typeof childPlayFrequencies[number]))invalid();
  if(complete&&!parent&&(!hasFrequency||section.playFrequency===null))invalid();
- return {answers:result,comment:section.comment as string,...(hasFrequency?{playFrequency:section.playFrequency as ExperiencePayload['child']['playFrequency']}:{}),...(hasGameplay?{gameplayStatus:section.gameplayStatus as ExperiencePayload['parent']['gameplayStatus']}:{}),...(hasComment?{gameplayComment:section.gameplayComment as string}:{}),...(hasEmployment?{employmentStatus:section.employmentStatus as ExperiencePayload['parent']['employmentStatus']}:{})};
+ return {answers:result,comment:section.comment as string,...(hasFrequency?{playFrequency:section.playFrequency as ExperiencePayload['child']['playFrequency']}:{}),...(hasGameplay?{gameplayStatus:section.gameplayStatus as ExperiencePayload['parent']['gameplayStatus']}:{}),...(hasComment?{gameplayComment:section.gameplayComment as string}:{}),...(hasEmployment?{employmentStatus:section.employmentStatus as ExperiencePayload['parent']['employmentStatus']}:{}),...(hasBurden?{burdenChange:section.burdenChange as string}:{}),...(hasGratitude?{gratitudeReaction:section.gratitudeReaction as string}:{}),...(hasWeekly?{weeklyUse:section.weeklyUse as string}:{})};
 }
 export function validateExperience(value:unknown):ExperiencePayload{
  const keys=['questionnaireVersion','recipeVersion','conceptVersion','sequence','age','demo','stage','selectedIngredients','evidence','recipeId','child','parent','payment','complete'];
  if(value&&typeof value==='object'&&Object.hasOwn(value,'inventoryVersion'))keys.push('inventoryVersion');
  if(value&&typeof value==='object'&&Object.hasOwn(value,'gameInput'))keys.push('gameInput');
- for(const key of ['deviceId','serviceFeedback'])if(value&&typeof value==='object'&&Object.hasOwn(value,key))keys.push(key);
+ for(const key of ['deviceId','serviceFeedback','inputMode','pocV2'])if(value&&typeof value==='object'&&Object.hasOwn(value,key))keys.push(key);
  const v=strictObject(value,keys);
  if(v.questionnaireVersion!==questionnaireVersion||v.recipeVersion!==recipeVersion||v.conceptVersion!==conceptVersion)throw new SessionError(409,'Questionnaire version changed; start a new experience');
  if(typeof v.deviceId!=='string'||!uuid.test(v.deviceId))invalid();
  if(v.inventoryVersion!==undefined&&v.inventoryVersion!==inventoryVersion)invalid();
  if(v.gameInput!==undefined&&!['camera','demo'].includes(String(v.gameInput)))invalid();
+ if(v.inputMode!==undefined&&!['touch','camera'].includes(String(v.inputMode)))invalid();
+ let pocV2:ExperiencePayload['pocV2'];
+ if(v.pocV2!==undefined){
+  const p=strictObject(v.pocV2,['useUpIngredients','parentInputMs','parentReviewMs','wtp','wtpReason']);
+  if(p.useUpIngredients!==undefined&&(!Array.isArray(p.useUpIngredients)||p.useUpIngredients.length>2||p.useUpIngredients.some(id=>!experienceFoodIds.includes(id as never))))invalid();
+  for(const key of ['parentInputMs','parentReviewMs'])if(p[key]!==undefined&&p[key]!==null&&!integer(p[key],0,86_400_000))invalid();
+  if(p.wtp!==undefined&&p.wtp!==null&&!['free_only','monthly_200','monthly_300','monthly_480','monthly_600_plus'].includes(String(p.wtp)))invalid();
+  if(p.wtpReason!==undefined&&(typeof p.wtpReason!=='string'||p.wtpReason.length>3000))invalid();
+  pocV2={...(p.useUpIngredients!==undefined?{useUpIngredients:p.useUpIngredients as string[]}:{}),...(p.parentInputMs!==undefined?{parentInputMs:p.parentInputMs as number|null}:{}),...(p.parentReviewMs!==undefined?{parentReviewMs:p.parentReviewMs as number|null}:{}),...(p.wtp!==undefined?{wtp:p.wtp as ExperiencePayload['pocV2'] extends never?never:NonNullable<ExperiencePayload['pocV2']>['wtp']}:{}),...(p.wtpReason!==undefined?{wtpReason:p.wtpReason as string}:{})};
+ }
  if(!integer(v.sequence,1,1_000_000)||!integer(v.age,0,120)||typeof v.demo!=='boolean'||typeof v.complete!=='boolean'||!experienceStages.includes(v.stage as typeof experienceStages[number]))invalid();
  if(!Array.isArray(v.selectedIngredients)||v.selectedIngredients.length>13||new Set(v.selectedIngredients).size!==v.selectedIngredients.length||v.selectedIngredients.some(id=>!experienceFoodIds.includes(id as typeof experienceFoodIds[number])))invalid();
  if(v.recipeId!==null&&!experienceRecipeIds.includes(v.recipeId as typeof experienceRecipeIds[number]))invalid();
@@ -71,7 +87,7 @@ export function validateExperience(value:unknown):ExperiencePayload{
  }
  if(complete&&!serviceFeedback)invalid();
  if(complete&&(v.stage!=='done'||!payment||!v.recipeId))invalid();
- return {questionnaireVersion:v.questionnaireVersion as ExperiencePayload['questionnaireVersion'],recipeVersion,conceptVersion:v.conceptVersion as ExperiencePayload['conceptVersion'],...(v.inventoryVersion===undefined?{}:{inventoryVersion:v.inventoryVersion as ExperiencePayload['inventoryVersion']}),sequence:v.sequence as number,age:v.age as number,demo:v.demo as boolean,stage:v.stage as ExperiencePayload['stage'],selectedIngredients:v.selectedIngredients as string[],evidence,recipeId:v.recipeId as string|null,child:answers(v.child,childQuestionIds,complete),parent:answers(v.parent,parentQuestionIds,complete,true),payment,...(v.gameInput===undefined?{}:{gameInput:v.gameInput as 'camera'|'demo'}),...(v.deviceId===undefined?{}:{deviceId:v.deviceId as string}),...(serviceFeedback?{serviceFeedback}:{}),complete};
+ return {questionnaireVersion:v.questionnaireVersion as ExperiencePayload['questionnaireVersion'],recipeVersion,conceptVersion:v.conceptVersion as ExperiencePayload['conceptVersion'],...(v.inventoryVersion===undefined?{}:{inventoryVersion:v.inventoryVersion as ExperiencePayload['inventoryVersion']}),sequence:v.sequence as number,age:v.age as number,demo:v.demo as boolean,stage:v.stage as ExperiencePayload['stage'],selectedIngredients:v.selectedIngredients as string[],evidence,recipeId:v.recipeId as string|null,child:answers(v.child,childQuestionIds,complete),parent:answers(v.parent,parentQuestionIds,complete,true),payment,...(v.gameInput===undefined?{}:{gameInput:v.gameInput as 'camera'|'demo'}),...(v.inputMode===undefined?{}:{inputMode:v.inputMode as 'touch'|'camera'}),...(pocV2?{pocV2}:{}),...(v.deviceId===undefined?{}:{deviceId:v.deviceId as string}),...(serviceFeedback?{serviceFeedback}:{}),complete};
 }
 type Row={id:string;token_hash:string;sequence:number;payload_hash:string;payload:string;complete:number;receipt:string|null;created_at:string;updated_at:string};
 export class ExperienceStore{

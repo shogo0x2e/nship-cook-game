@@ -17,8 +17,9 @@ async function openTrial(viewport){
  await page.goto(`${base}/?demo=1`);
  await page.locator('[name="age"]').fill('5');
  await page.locator('#participant-form button').click();
- assert.equal(await page.locator('main button').count(),1);
- await page.getByRole('button',{name:'カメラを起動して、 ゲームを始める',exact:true}).waitFor();
+ await page.locator('main[data-screen="camera"]').waitFor();
+ assert.equal(await page.locator('main button').count(),2);
+ await page.getByRole('button',{name:/カメラであそぶ/}).waitFor();
  return page;
 }
 try{

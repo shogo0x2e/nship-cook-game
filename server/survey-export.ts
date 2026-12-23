@@ -28,6 +28,23 @@ export function requireSurveyExportKey(expected:string|undefined,authorization:s
  const supplied=authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
  if(!supplied||!timingSafeEqual(Buffer.from(expected,'hex'),Buffer.from(supplied,'hex')))throw new SessionError(401,'Export key required');
 }
+export function pocV2Metrics(db:DatabaseSync){
+ const has=(table:string)=>Boolean(db.prepare(`SELECT 1 FROM sqlite_master WHERE type='table' AND name=?`).get(table));
+ const telemetry=has('poc_telemetry_events')?db.prepare('SELECT * FROM poc_telemetry_events').all() as Array<Record<string,unknown>>:[];
+ const history=has('household_recipe_history')?db.prepare('SELECT * FROM household_recipe_history').all() as Array<Record<string,unknown>>:[];
+ const avg=(rows:Array<Record<string,unknown>>,key:string)=>{const values=rows.map(r=>r[key]).filter((v):v is number=>typeof v==='number');return values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length):null;};
+ const byHousehold=new Map<string,{activeDays:Set<string>;sessions:number;touch:number;camera:number;touchCompleted:number;cameraCompleted:number}>();
+ for(const row of telemetry){const h=String(row.household_id);const entry=byHousehold.get(h)??{activeDays:new Set(),sessions:0,touch:0,camera:0,touchCompleted:0,cameraCompleted:0};entry.activeDays.add(String(row.created_at).slice(0,10));entry.sessions++;if(row.input_mode==='touch'){entry.touch++;if(row.completed)entry.touchCompleted++;}if(row.input_mode==='camera'){entry.camera++;if(row.completed)entry.cameraCompleted++;}byHousehold.set(h,entry);}
+ const payloads=(db.prepare('SELECT payload FROM experience_responses WHERE complete=1 AND demo=0').all() as Array<{payload:string}>).map(r=>{try{return JSON.parse(r.payload);}catch{return{};}});
+ return {
+  telemetryEvents:telemetry.length,
+  activeDaysByHousehold:Object.fromEntries([...byHousehold].map(([id,e])=>[id,{activeDays:e.activeDays.size,sessions:e.sessions,touch:e.touch,camera:e.camera,touchCompletionRate:e.touch?e.touchCompleted/e.touch:null,cameraCompletionRate:e.camera?e.cameraCompleted/e.camera:null}])),
+  parentInputMsAvg:avg(telemetry,'parent_input_ms'),parentReviewMsAvg:avg(telemetry,'parent_review_ms'),
+  stocked:history.filter(r=>r.action==='stocked').length,cooked:history.filter(r=>r.action==='cooked').length,
+  wtp:payloads.reduce<Record<string,number>>((acc,p)=>{const w=p?.pocV2?.wtp;if(w)acc[w]=(acc[w]??0)+1;return acc;},{}),
+  wtpReasons:payloads.filter(p=>p?.pocV2?.wtpReason).map(p=>p.pocV2.wtpReason),
+ };
+}
 export function surveySnapshot(db:DatabaseSync){
  const records=db.prepare('SELECT id,receipt,age,child_mode,questionnaire_version,recipe_id,created_at,completed_at,payload FROM experience_responses WHERE complete=1 AND demo=0 ORDER BY created_at,id LIMIT 5001').all();
  if(records.length>5000)throw new SessionError(503,'Export exceeds the configured response limit');
@@ -45,5 +62,5 @@ export function surveySnapshot(db:DatabaseSync){
   };
   return surveyColumns.map(([key])=>cells[key]??'');
  });
- return {schemaVersion:1,generatedAt:new Date().toISOString(),scope:'completed-non-demo',count:rows.length,columns:surveyColumns.map(([id,label,description])=>({id,label,description})),rows};
+ return {schemaVersion:1,generatedAt:new Date().toISOString(),scope:'completed-non-demo',count:rows.length,columns:surveyColumns.map(([id,label,description])=>({id,label,description})),rows,pocV2Metrics:pocV2Metrics(db)};
 }

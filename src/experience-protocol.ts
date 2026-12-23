@@ -18,6 +18,8 @@ export type ExperiencePayload = {
   sequence: number; age: number; demo: boolean; stage: typeof experienceStages[number];
   selectedIngredients: string[]; evidence: Record<string,{offered:number;caught:number}>; recipeId: string|null;
   gameInput?: 'camera'|'demo';
+  inputMode?: 'touch'|'camera';
+  pocV2?: { useUpIngredients?: string[]; parentInputMs?: number|null; parentReviewMs?: number|null; wtp?: 'free_only'|'monthly_200'|'monthly_300'|'monthly_480'|'monthly_600_plus'|null; wtpReason?: string };
   deviceId?: string;
   child: {answers:Record<string,number>;comment:string;playFrequency?:typeof childPlayFrequencies[number]|null}; parent: {answers:Record<string,number>;comment:string;gameplayStatus?: typeof gameplayStatuses[number]|null;gameplayComment?:string;employmentStatus?:typeof employmentStatuses[number]|null};
   serviceFeedback?: {interestedFeatures:string[];comment:string};

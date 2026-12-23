@@ -63,7 +63,7 @@ try{
  assert.equal((await events('game_start')).length,1);
  await page.locator('[data-game="finish"]').click();
  await page.locator('[data-stage="handoff"]').click();await page.locator('[data-stage="recipes"]').click();
- await page.locator('[data-recipe="nikujaga"]').click();await page.locator('[data-action="show-child"]').click();
+ await page.locator('[data-recipe="nikujaga"][data-action="open-recipe"]').click();await page.locator('[data-action="show-child"]').click();
  await page.locator('[data-stage="child-survey"]').click();
  for(const question of ['game_fun','help_intent'])await page.locator(`input[name="${question}"][value="6"]`).check();
  await page.locator('[name="playFrequency"][value="daily"]').check();
