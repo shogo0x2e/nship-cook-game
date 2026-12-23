@@ -1,5 +1,5 @@
 // GA receives only these fixed screens and milestones, never experience IDs or answers.
-export const analyticsOrigin = 'https://cookgame.shogo0x2e.com';
+export const analyticsOrigin = 'https://coto.shogo0x2e.com';
 export const measurementId = 'G-1S85VPLYT6';
 const screens = {
   intro: '体験の説明', camera: 'ゲームの準備', game: 'ゲーム', result: 'ゲーム結果',

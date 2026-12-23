@@ -4,7 +4,7 @@ import {chromium} from 'playwright';
 import {createSessionServer} from '../server/server.ts';
 
 // Production origin is routed entirely to an in-memory local server. No answers or events leave this test.
-const origin='https://cookgame.shogo0x2e.com';
+const origin='https://coto.shogo0x2e.com';
 const app=await createSessionServer({port:0,allowedOrigins:[origin]});await app.listen();
 const base=`http://127.0.0.1:${app.server.address().port}`;
 const browser=await chromium.launch({channel:process.env.E2E_BROWSER??'chrome',headless:true});

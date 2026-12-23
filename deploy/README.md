@@ -18,7 +18,7 @@ VM側のスクリプトとsystemd設定は、別のhomelab-infra repoで管理�
 - `DATA_DIR=/data`。SQLiteは `/data/cookgame.sqlite`、ファイル0600。
 - ホスト `/opt/cookgame/data`（1000:1000・0700）を `/data` にbind mount。
 - `APP_REVISION` はリリースの完全なGitコミットSHA。
-- `ALLOWED_ORIGINS=https://cookgame.shogo0x2e.com`。TLSは既存の専用Tunnel経路を利用。
+- `ALLOWED_ORIGINS=https://coto.shogo0x2e.com`。TLSは既存の専用Tunnel経路を利用。
 - コンテナポートはVMのloopbackだけに公開。SSH・Cloudflareトークン・DBはイメージに含めない。
 - `/api/version` は `{revision: APP_REVISION, authentication: 'family-account-v1'}`。
 

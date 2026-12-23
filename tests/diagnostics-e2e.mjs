@@ -5,8 +5,8 @@ import {chromium} from 'playwright';
 import {createSessionServer} from '../server/server.ts';
 
 process.env.APP_REVISION='diagnostics-validation-v4';
-const app=await createSessionServer({port:0,allowedOrigins:['https://cookgame.shogo0x2e.com']});await app.listen();
-const base=`http://127.0.0.1:${app.server.address().port}`,origin='https://cookgame.shogo0x2e.com';
+const app=await createSessionServer({port:0,allowedOrigins:['https://coto.shogo0x2e.com']});await app.listen();
+const base=`http://127.0.0.1:${app.server.address().port}`,origin='https://coto.shogo0x2e.com';
 const browser=await chromium.launch({channel:process.env.E2E_BROWSER??'chrome',headless:true});
 const folder='test-results/diagnostics';await mkdir(folder,{recursive:true});
 const envelopes=[],events=[],checks=[],unexpected=[];let refuse=false;
@@ -51,8 +51,8 @@ try{
  await page.evaluate(()=>{
   const note=document.createElement('textarea');note.value='PRIVATE_ANSWER_SENTINEL';document.body.append(note);
   localStorage.setItem('private-secret','PRIVATE_TOKEN_SENTINEL');
-  const error=new TypeError('PRIVATE_ERROR_SENTINEL');error.stack='TypeError: PRIVATE_ERROR_SENTINEL\n    at inference (https://cookgame.shogo0x2e.com/assets/diagnostics-check.js?token=PRIVATE_STACK_SENTINEL:10:20)';
-  for(let i=0;i<4;i++)window.dispatchEvent(new ErrorEvent('error',{error,filename:'https://cookgame.shogo0x2e.com/assets/diagnostics-check.js'}));
+  const error=new TypeError('PRIVATE_ERROR_SENTINEL');error.stack='TypeError: PRIVATE_ERROR_SENTINEL\n    at inference (https://coto.shogo0x2e.com/assets/diagnostics-check.js?token=PRIVATE_STACK_SENTINEL:10:20)';
+  for(let i=0;i<4;i++)window.dispatchEvent(new ErrorEvent('error',{error,filename:'https://coto.shogo0x2e.com/assets/diagnostics-check.js'}));
  });
  await appEvent;
  const cameraEvent=nextEvent('camera_start',40000);
@@ -94,7 +94,7 @@ try{
  check('actual envelopes retain device/release/anonymous IDs and omit free text, secrets, media and coordinates');
  refuse=true;
  const rejected=nextEvent('app_rejection');
- await page.evaluate(()=>{const error=new Error('PRIVATE_REJECTION_SENTINEL');error.stack='Error: PRIVATE_REJECTION_SENTINEL\n    at check (https://cookgame.shogo0x2e.com/assets/diagnostics-check.js:20:10)';void Promise.reject(error);});
+ await page.evaluate(()=>{const error=new Error('PRIVATE_REJECTION_SENTINEL');error.stack='Error: PRIVATE_REJECTION_SENTINEL\n    at check (https://coto.shogo0x2e.com/assets/diagnostics-check.js:20:10)';void Promise.reject(error);});
  await rejected;
  await page.locator('[data-action="demo-game"]').click();await page.locator('[data-game="start"]').click();
  await page.locator('[data-game="finish"]').click();await page.locator('main[data-screen="result"]').waitFor();

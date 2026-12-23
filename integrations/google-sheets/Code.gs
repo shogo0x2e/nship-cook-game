@@ -1,5 +1,5 @@
 /** @OnlyCurrentDoc */
-const COOKGAME_EXPORT_URL = 'https://cookgame.shogo0x2e.com/api/operator/survey-snapshot';
+const COOKGAME_EXPORT_URL = 'https://coto.shogo0x2e.com/api/operator/survey-snapshot';
 const COOKGAME_SHEET_NAMES = ['回答一覧', '項目説明', '更新状況'];
 
 function onOpen() {

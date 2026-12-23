@@ -9,7 +9,7 @@ services:
       HOST: "0.0.0.0"
       PORT: "8787"
       NODE_ENV: production
-      ALLOWED_ORIGINS: https://cookgame.shogo0x2e.com
+      ALLOWED_ORIGINS: https://coto.shogo0x2e.com
       DATA_DIR: /data
       APP_REVISION: ${APP_REVISION:?Set the deployed commit SHA}
     volumes:

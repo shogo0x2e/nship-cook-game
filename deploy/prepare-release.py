@@ -26,7 +26,7 @@ def verify_image(image, revision):
             '--cpus', '0.5', '--pids-limit', '64',
             '--tmpfs', '/tmp:size=16m,noexec,nosuid',
             '--tmpfs', '/data:uid=1000,gid=1000,mode=0700,size=32m',
-            '-e', 'DATA_DIR=/data', '-e', 'ALLOWED_ORIGINS=https://cookgame.shogo0x2e.com',
+            '-e', 'DATA_DIR=/data', '-e', 'ALLOWED_ORIGINS=https://coto.shogo0x2e.com',
             '-p', '127.0.0.1::8787', image)
         port = run('docker', 'port', name, '8787/tcp').rsplit(':', 1)[1]
         base = 'http://127.0.0.1:' + port
@@ -70,7 +70,7 @@ def verify_image(image, revision):
                    'parent': {'answers': {'task_feasibility': 6, 'continued_use': 5, 'meal_preparation_ease': 5, 'child_initiative': 6}, 'comment': '', 'gameplayStatus': 'smooth', 'gameplayComment': 'CI demo', 'employmentStatus': 'yes'},
                    'serviceFeedback': {'interestedFeatures': ['food_learning'], 'comment': 'CI demo'},
                    'payment': {'kind': 'free', 'maxMonthlyYen': 0}, 'complete': True}
-        headers = {'Host': 'localhost:8787', 'Origin': 'https://cookgame.shogo0x2e.com',
+        headers = {'Host': 'localhost:8787', 'Origin': 'https://coto.shogo0x2e.com',
                    'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'}
         request = urllib.request.Request(base + '/api/experiences/' + experience_id, data=json.dumps(payload).encode(), headers=headers, method='PUT')
         with urllib.request.urlopen(request, timeout=5) as response:
