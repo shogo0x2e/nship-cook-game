@@ -153,6 +153,7 @@ await cpu.reload();
  let cpuResult=null,cpuError;
  for(let attempt=0;attempt<3 && !cpuResult;attempt++){cpuResult=await cpu.evaluate(async()=>{
    const step=(name)=>({probeStep:name});
+   const markers={playCalled:false,playRejected:null,mediaCalled:false};
    try{
     let mod;try{mod=await import('/camera-runtime.js');}catch(e){return {...step('import'),probeError:e?.constructor?.name,message:String(e?.message??e)};}
     const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;
@@ -160,7 +161,6 @@ await cpu.reload();
     let stream,video;try{stream=canvas.captureStream(15);video=document.createElement('video');video.muted=true;video.playsInline=true;document.body.append(video);}catch(e){return {...step('captureStream'),probeError:e?.constructor?.name,message:String(e?.message??e)};}
     const getMedia=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=async()=>stream;
     const timer=setInterval(paint,60);let camera,timeout;
-    const markers={playCalled:false,playRejected:null,mediaCalled:false};
     const originalPlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(...args){markers.playCalled=true;return originalPlay.apply(this,args).catch(e=>{markers.playRejected=e?.constructor?.name+':'+e?.message;throw e;});};
     navigator.mediaDevices.getUserMedia=async()=>{markers.mediaCalled=true;return stream;};
     try{return await new Promise((resolve,reject)=>{
